@@ -1,0 +1,66 @@
+import { Linking } from 'react-native';
+
+// 카카오 로컬 API (장소 검색) https://developers.kakao.com/docs/latest/ko/local/dev-guide
+export type KakaoPlace = {
+  id: string;
+  place_name: string;
+  category_name: string;
+  category_group_code: string;
+  phone: string;
+  address_name: string;
+  road_address_name: string;
+  x: string; // 경도
+  y: string; // 위도
+  place_url: string;
+  distance: string;
+};
+
+export type KakaoResult = { places: KakaoPlace[]; isEnd: boolean; total: number };
+
+// .env 파일에 EXPO_PUBLIC_KAKAO_REST_KEY=... 로 넣어도 되고, 앱 설정 칸에 입력해도 됩니다.
+export const ENV_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_KEY ?? '';
+
+export const CATEGORY = { 전체: '', 음식점: 'FD6', 카페: 'CE7', 관광명소: 'AT4', 문화시설: 'CT1' } as const;
+export type CategoryName = keyof typeof CATEGORY;
+
+export class KakaoError extends Error {}
+
+export async function searchPlaces(key: string, query: string, category: CategoryName, page = 1): Promise<KakaoResult> {
+  const params = new URLSearchParams({ query, page: String(page), size: '15' });
+  if (CATEGORY[category]) params.set('category_group_code', CATEGORY[category]);
+  let res: Response;
+  try {
+    res = await fetch(`https://dapi.kakao.com/v2/local/search/keyword.json?${params}`, {
+      headers: { Authorization: `KakaoAK ${key.trim()}` },
+    });
+  } catch {
+    throw new KakaoError('인터넷 연결을 확인해 주세요.');
+  }
+  if (res.status === 401) throw new KakaoError('REST API 키가 올바르지 않아요. 설정에서 다시 확인해 주세요.');
+  if (res.status === 403) throw new KakaoError('카카오 개발자 사이트에서 이 앱의 "카카오맵" 사용 설정을 켜 주세요.');
+  if (!res.ok) throw new KakaoError(`검색에 실패했어요 (${res.status}).`);
+  const json = await res.json();
+  return {
+    places: json.documents ?? [],
+    isEnd: json.meta?.is_end ?? true,
+    total: json.meta?.pageable_count ?? 0,
+  };
+}
+
+// 키 없이도 동작하는 카카오맵 링크
+export function openKakaoSearch(query: string) {
+  Linking.openURL(`https://map.kakao.com/link/search/${encodeURIComponent(query)}`);
+}
+
+export function openPlace(p: KakaoPlace) {
+  Linking.openURL(p.place_url || `https://map.kakao.com/link/map/${encodeURIComponent(p.place_name)},${p.y},${p.x}`);
+}
+
+export function openDirections(p: KakaoPlace) {
+  Linking.openURL(`https://map.kakao.com/link/to/${encodeURIComponent(p.place_name)},${p.y},${p.x}`);
+}
+
+export function shortCategory(c: string) {
+  const parts = c.split('>').map((x) => x.trim());
+  return parts.slice(-2).join(' · ');
+}

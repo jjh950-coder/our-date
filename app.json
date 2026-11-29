@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "dateapp",
+    "name": "우리 데이트",
     "slug": "dateapp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,10 +16,13 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.ourdate.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "primaryColor": "#F2557A"
   }
 }
