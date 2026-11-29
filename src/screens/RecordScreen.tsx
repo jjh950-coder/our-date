@@ -1,8 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Chip, Stars } from '../Chip';
-import { REGIONS } from '../data';
+import { Stars } from '../Chip';
 import { DateRecord, daysSince, today, useStored } from '../storage';
 import { C, s } from '../theme';
 
@@ -213,11 +212,7 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
         <Text style={s.h2}>제목</Text>
         <TextInput style={s.input} value={r.title} onChangeText={(v) => set('title', v)} placeholder="예: 성수동 첫 데이트" />
         <Text style={s.h2}>지역</Text>
-        <View style={s.wrap}>
-          {REGIONS.map((g) => (
-            <Chip key={g} label={g} active={r.region === g} onPress={() => set('region', r.region === g ? '' : g)} />
-          ))}
-        </View>
+        <TextInput style={s.input} value={r.region} onChangeText={(v) => set('region', v)} placeholder="예: 부산 해운대" />
         <Text style={s.h2}>다녀온 곳</Text>
         <TextInput style={[s.input, { minHeight: 70 }]} multiline value={r.places} onChangeText={(v) => set('places', v)} placeholder="카페 → 산책 → 저녁" />
         <Text style={s.h2}>오늘 데이트 별점</Text>

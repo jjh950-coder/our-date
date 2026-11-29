@@ -25,12 +25,14 @@ export type CategoryName = keyof typeof CATEGORY;
 
 export class KakaoError extends Error {}
 
-export async function searchPlaces(key: string, query: string, category: CategoryName, page = 1): Promise<KakaoResult> {
-  const params = new URLSearchParams({ query, page: String(page), size: '15' });
-  if (CATEGORY[category]) params.set('category_group_code', CATEGORY[category]);
+export type Coord = { x: number; y: number }; // x=경도, y=위도
+
+export type SearchOpts = { page?: number; size?: number; near?: Coord; radius?: number; sort?: 'accuracy' | 'distance' };
+
+async function kakaoGet(key: string, path: string, params: URLSearchParams) {
   let res: Response;
   try {
-    res = await fetch(`https://dapi.kakao.com/v2/local/search/keyword.json?${params}`, {
+    res = await fetch(`https://dapi.kakao.com${path}?${params}`, {
       headers: { Authorization: `KakaoAK ${key.trim()}` },
     });
   } catch {
@@ -39,12 +41,50 @@ export async function searchPlaces(key: string, query: string, category: Categor
   if (res.status === 401) throw new KakaoError('REST API 키가 올바르지 않아요. 설정에서 다시 확인해 주세요.');
   if (res.status === 403) throw new KakaoError('카카오 개발자 사이트에서 이 앱의 "카카오맵" 사용 설정을 켜 주세요.');
   if (!res.ok) throw new KakaoError(`검색에 실패했어요 (${res.status}).`);
-  const json = await res.json();
+  return res.json();
+}
+
+export async function searchPlaces(key: string, query: string, category: CategoryName | '', pageOrOpts: number | SearchOpts = 1): Promise<KakaoResult> {
+  const o: SearchOpts = typeof pageOrOpts === 'number' ? { page: pageOrOpts } : pageOrOpts;
+  const params = new URLSearchParams({ query, page: String(o.page ?? 1), size: String(o.size ?? 15) });
+  if (category && CATEGORY[category]) params.set('category_group_code', CATEGORY[category]);
+  if (o.near) {
+    params.set('x', String(o.near.x));
+    params.set('y', String(o.near.y));
+    params.set('radius', String(Math.min(o.radius ?? 3000, 20000)));
+    params.set('sort', o.sort ?? 'accuracy');
+  }
+  const json = await kakaoGet(key, '/v2/local/search/keyword.json', params);
   return {
     places: json.documents ?? [],
     isEnd: json.meta?.is_end ?? true,
     total: json.meta?.pageable_count ?? 0,
   };
+}
+
+// 좌표 → "성동구 성수동1가" 같은 동네 이름
+export async function regionName(key: string, c: Coord): Promise<string> {
+  const json = await kakaoGet(key, '/v2/local/geo/coord2regioncode.json', new URLSearchParams({ x: String(c.x), y: String(c.y) }));
+  const d = (json.documents ?? []).find((x: any) => x.region_type === 'H') ?? json.documents?.[0];
+  return d ? [d.region_1depth_name, d.region_2depth_name, d.region_3depth_name].filter(Boolean).join(' ') : '';
+}
+
+export function placeCoord(p: KakaoPlace): Coord {
+  return { x: parseFloat(p.x), y: parseFloat(p.y) };
+}
+
+// 두 좌표 사이 거리(m)
+export function distanceM(a: Coord, b: Coord) {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.y - a.y);
+  const dLng = toRad(b.x - a.x);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.y)) * Math.cos(toRad(b.y)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export function formatDist(m: number) {
+  return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
 }
 
 // 키 없이도 동작하는 카카오맵 링크

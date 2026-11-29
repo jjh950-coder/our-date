@@ -2,7 +2,7 @@
   "expo": {
     "name": "우리 데이트",
     "slug": "dateapp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,11 +18,25 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ourdate.app",
-      "versionCode": 1
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "primaryColor": "#F2557A"
+    "primaryColor": "#F2557A",
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "내 주변 데이트 장소를 찾기 위해 위치를 사용해요."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "데이트 사진을 기록에 넣기 위해 사진에 접근해요."
+        }
+      ]
+    ]
   }
 }

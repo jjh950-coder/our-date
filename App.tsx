@@ -1,7 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, SafeAreaView, Text, View } from 'react-native';
-import { Spot } from './src/data';
 import { CourseScreen } from './src/screens/CourseScreen';
 import { FoodScreen } from './src/screens/FoodScreen';
 import { Draft, RecordScreen } from './src/screens/RecordScreen';
@@ -20,8 +19,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('course');
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  const saveCourse = (region: string, course: Spot[]) => {
-    setDraft({ date: today(), region, title: `${region} 데이트`, places: course.map((c) => c.name).join(' → ') });
+  const saveCourse = (label: string, places: string[]) => {
+    setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → ') });
     setTab('record');
   };
 
@@ -34,7 +33,7 @@ export default function App() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
       <View style={{ flex: 1, paddingTop: 24 }}>
-        {tab === 'course' && <CourseScreen onSave={saveCourse} />}
+        {tab === 'course' && <CourseScreen onSave={saveCourse} onNeedKey={() => setTab('food')} />}
         {tab === 'food' && <FoodScreen onRecord={recordPlace} />}
         {tab === 'record' && <RecordScreen draft={draft} clearDraft={() => setDraft(null)} />}
       </View>

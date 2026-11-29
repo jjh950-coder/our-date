@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Chip } from '../Chip';
-import { REGIONS } from '../data';
+import { Area, AreaPicker } from '../AreaPicker';
 import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, searchPlaces, shortCategory } from '../kakao';
 import { useStored } from '../storage';
 import { C, s } from '../theme';
@@ -10,7 +10,7 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const [savedKey, setSavedKey] = useStored<string>('kakaoKey', '');
   const key = savedKey || ENV_KEY;
   const [keyEdit, setKeyEdit] = useState(false);
-  const [region, setRegion] = useState<string>('');
+  const [area, setArea] = useState<Area | null>(null);
   const [category, setCategory] = useState<CategoryName>('음식점');
   const [q, setQ] = useState('');
   const [results, setResults] = useState<KakaoPlace[]>([]);
@@ -22,17 +22,19 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const [favs, setFavs] = useStored<KakaoPlace[]>('kakaoFavs', []);
   const [onlyFav, setOnlyFav] = useState(false);
 
-  const run = async (nextPage = 1) => {
-    const query = `${region.replace('·', ' ')} ${q}`.trim();
-    if (!query) {
-      setError('지역을 고르거나 검색어를 입력해 주세요.');
+  const run = async (nextPage = 1, a: Area | null = area) => {
+    const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시' };
+    const kw = q.trim() || DEFAULT_KW[category];
+    const query = a?.near ? kw : `${a?.query ?? ''} ${kw}`.trim();
+    if (!a && !q.trim()) {
+      setError('지역을 입력하거나 검색어를 넣어 주세요.');
       return;
     }
     setLoading(true);
     setError('');
     setOnlyFav(false);
     try {
-      const r = await searchPlaces(key, query, category, nextPage);
+      const r = await searchPlaces(key, query, category, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
       setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
       setPage(nextPage);
       setIsEnd(r.isEnd);
@@ -85,12 +87,7 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
           </View>
 
           <Text style={s.h2}>지역</Text>
-          <View style={s.wrap}>
-            <Chip label="지역 없이" active={region === ''} onPress={() => setRegion('')} />
-            {REGIONS.map((r) => (
-              <Chip key={r} label={r} active={r === region} onPress={() => setRegion(r)} />
-            ))}
-          </View>
+          <AreaPicker apiKey={key} value={area} onChange={setArea} onSubmit={(a) => run(1, a)} />
           <Text style={s.h2}>종류</Text>
           <View style={s.wrap}>
             {(Object.keys(CATEGORY) as CategoryName[]).map((c) => (
@@ -105,7 +102,7 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
       ListEmptyComponent={
         loading ? undefined : (
           <Text style={[s.sub, { textAlign: 'center', marginTop: 20 }]}>
-            {onlyFav ? '아직 찜한 곳이 없어요' : searched ? '검색 결과가 없어요' : '지역이나 검색어를 넣고 검색해 보세요'}
+            {onlyFav ? '아직 찜한 곳이 없어요' : searched ? '검색 결과가 없어요' : '지역을 고르거나 📍 내 위치를 눌러 보세요'}
           </Text>
         )
       }
