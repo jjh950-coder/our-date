@@ -4,6 +4,7 @@ import { Chip } from '../Chip';
 import { Area, AreaPicker } from '../AreaPicker';
 import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, searchPlaces, shortCategory } from '../kakao';
 import { useStored } from '../storage';
+import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
 export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void }) {
@@ -19,8 +20,7 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
-  const [favs, setFavs] = useStored<KakaoPlace[]>('kakaoFavs', []);
-  const [onlyFav, setOnlyFav] = useState(false);
+  const wish = useWishlist();
 
   const run = async (nextPage = 1, a: Area | null = area) => {
     const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시' };
@@ -32,7 +32,6 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
     }
     setLoading(true);
     setError('');
-    setOnlyFav(false);
     try {
       const r = await searchPlaces(key, query, category, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
       setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
@@ -46,14 +45,14 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
     }
   };
 
-  const isFav = (p: KakaoPlace) => favs.some((f) => f.id === p.id);
-  const toggleFav = (p: KakaoPlace) => setFavs((list) => (list.some((f) => f.id === p.id) ? list.filter((f) => f.id !== p.id) : [p, ...list]));
+  const isFav = (p: KakaoPlace) => wish.has(p.id);
+  const toggleFav = (p: KakaoPlace) => wish.toggle(wishFromPlace(p));
 
   if (!key || keyEdit) {
     return <KeySetup initial={savedKey} onSave={(k) => { setSavedKey(k); setKeyEdit(false); }} onCancel={key ? () => setKeyEdit(false) : undefined} />;
   }
 
-  const data = onlyFav ? favs : results;
+  const data = results;
 
   return (
     <FlatList
@@ -93,7 +92,6 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
             {(Object.keys(CATEGORY) as CategoryName[]).map((c) => (
               <Chip key={c} label={c} active={c === category} onPress={() => setCategory(c)} />
             ))}
-            <Chip label={`♥ 찜 ${favs.length}`} active={onlyFav} onPress={() => setOnlyFav((v) => !v)} />
           </View>
           {!!error && <Text style={{ color: C.primary, marginTop: 12, fontWeight: '600' }}>{error}</Text>}
           <View style={{ height: 16 }} />
@@ -102,14 +100,14 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
       ListEmptyComponent={
         loading ? undefined : (
           <Text style={[s.sub, { textAlign: 'center', marginTop: 20 }]}>
-            {onlyFav ? '아직 찜한 곳이 없어요' : searched ? '검색 결과가 없어요' : '지역을 고르거나 📍 내 위치를 눌러 보세요'}
+            {searched ? '검색 결과가 없어요' : '지역을 고르거나 📍 내 위치를 눌러 보세요'}
           </Text>
         )
       }
       ListFooterComponent={
         loading ? (
           <ActivityIndicator color={C.primary} style={{ marginTop: 16 }} />
-        ) : !onlyFav && !isEnd && results.length > 0 ? (
+        ) : !isEnd && results.length > 0 ? (
           <Pressable style={s.btnGhost} onPress={() => run(page + 1)}>
             <Text style={s.btnGhostText}>더 보기</Text>
           </Pressable>

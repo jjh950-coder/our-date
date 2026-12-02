@@ -58,8 +58,8 @@ export function AreaPicker({ apiKey, value, onChange, onSubmit }: { apiKey: stri
           returnKeyType="search"
           onSubmitEditing={() => setQuery(text, true)}
         />
-        <Pressable onPress={useMyLocation} style={{ borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center', alignSelf: 'stretch', borderWidth: 1, borderColor: C.primary, backgroundColor: value?.near ? C.primary : C.card }}>
-          {locating ? <ActivityIndicator color={C.primary} /> : <Text style={{ color: value?.near ? '#fff' : C.primary, fontWeight: '700' }}>📍 내 위치</Text>}
+        <Pressable onPress={useMyLocation} style={{ borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center', alignSelf: 'stretch', borderWidth: 1, borderColor: C.primary, backgroundColor: value?.label.startsWith('📍') ? C.primary : C.card }}>
+          {locating ? <ActivityIndicator color={C.primary} /> : <Text style={{ color: value?.label.startsWith('📍') ? '#fff' : C.primary, fontWeight: '700' }}>📍 내 위치</Text>}
         </Pressable>
       </View>
       {value?.near && <Text style={{ marginTop: 6, color: C.primary, fontWeight: '600', fontSize: 13 }}>{value.label} 기준으로 찾아요</Text>}

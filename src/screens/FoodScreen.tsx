@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Chip } from '../Chip';
 import { FOODS, REGIONS, RESTAURANTS } from '../data';
-import { useStored } from '../storage';
 import { C, s } from '../theme';
 import { KakaoPlace } from '../kakao';
 import { KakaoSearch } from './KakaoSearch';
+import { useWishlist } from '../wishlist';
 
 function SampleFood() {
   const [region, setRegion] = useState<string>('전체');
   const [food, setFood] = useState('전체');
   const [onlyFav, setOnlyFav] = useState(false);
-  const [favs, setFavs] = useStored<string[]>('favs', []);
+  const wish = useWishlist();
+  const favs = wish.list.filter((w) => w.id.startsWith('sample-')).map((w) => w.id.slice(7));
 
   const list = RESTAURANTS.filter(
     (r) =>
@@ -20,7 +21,10 @@ function SampleFood() {
       (!onlyFav || favs.includes(r.id)),
   );
 
-  const toggle = (id: string) => setFavs((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
+  const toggle = (id: string) => {
+    const r = RESTAURANTS.find((x) => x.id === id)!;
+    wish.toggle({ id: `sample-${r.id}`, name: r.name, category: r.food, address: r.region, memo: '', addedAt: new Date().toISOString() });
+  };
 
   return (
     <FlatList

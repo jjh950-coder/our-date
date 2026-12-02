@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Area, AreaPicker } from '../AreaPicker';
 import { Chip } from '../Chip';
@@ -6,17 +6,18 @@ import { makeCourse, Mood, MOODS, REGIONS, Step } from '../data';
 import { distanceM, ENV_KEY, formatDist, KakaoError, openDirections, openKakaoSearch, openPlace, placeCoord, shortCategory } from '../kakao';
 import { buildCourse, CourseStop, findStop } from '../realCourse';
 import { useStored } from '../storage';
+import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
 const STEP_ICON: Record<Step, string> = { 카페: '☕', 놀거리: '🎡', 식사: '🍽️', 밤: '🌙' };
 
 type SaveFn = (label: string, places: string[]) => void;
 
-export function CourseScreen({ onSave, onNeedKey }: { onSave: SaveFn; onNeedKey: () => void }) {
+export function CourseScreen({ onSave, onNeedKey, startArea }: { onSave: SaveFn; onNeedKey: () => void; startArea?: Area | null }) {
   const [savedKey, , loaded] = useStored<string>('kakaoKey', '');
   const key = savedKey || ENV_KEY;
   if (!loaded) return <View style={s.screen} />;
-  return key ? <RealCourse apiKey={key} onSave={onSave} /> : <SampleCourse onSave={onSave} onNeedKey={onNeedKey} />;
+  return key ? <RealCourse apiKey={key} onSave={onSave} startArea={startArea ?? null} /> : <SampleCourse onSave={onSave} onNeedKey={onNeedKey} />;
 }
 
 function MoodChips({ mood, setMood }: { mood: Mood | null; setMood: (m: Mood | null) => void }) {
@@ -31,8 +32,9 @@ function MoodChips({ mood, setMood }: { mood: Mood | null; setMood: (m: Mood | n
 }
 
 // 카카오 장소 검색으로 전국 어디서나 실제 코스 만들기
-function RealCourse({ apiKey, onSave }: { apiKey: string; onSave: SaveFn }) {
-  const [area, setArea] = useState<Area | null>(null);
+function RealCourse({ apiKey, onSave, startArea }: { apiKey: string; onSave: SaveFn; startArea: Area | null }) {
+  const [area, setArea] = useState<Area | null>(startArea);
+  const wish = useWishlist();
   const [mood, setMood] = useState<Mood | null>(null);
   const [stops, setStops] = useState<CourseStop[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,6 +62,10 @@ function RealCourse({ apiKey, onSave }: { apiKey: string; onSave: SaveFn }) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (startArea) make(startArea);
+  }, [startArea]);
 
   const swap = async (i: number) => {
     if (!courseArea) return;
@@ -112,6 +118,9 @@ function RealCourse({ apiKey, onSave }: { apiKey: string; onSave: SaveFn }) {
                       <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>{shortCategory(st.place.category_name)}</Text>
                       <Text style={[s.sub, { marginTop: 4 }]}>{st.place.road_address_name || st.place.address_name}</Text>
                     </View>
+                    <Pressable onPress={() => wish.toggle(wishFromPlace(st.place))} hitSlop={12} style={{ paddingLeft: 8 }}>
+                      <Text style={{ fontSize: 24, color: wish.has(st.place.id) ? C.primary : '#D5D5DA' }}>{wish.has(st.place.id) ? '♥' : '♡'}</Text>
+                    </Pressable>
                   </Pressable>
                   <View style={[s.row, { gap: 8, marginTop: 10 }]}>
                     <SmallBtn label="지도" onPress={() => openPlace(st.place)} />
