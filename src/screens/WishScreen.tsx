@@ -1,22 +1,32 @@
-import { useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { FlatList, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { AddWishModal } from './AddWishModal';
 import { Area } from '../AreaPicker';
 import { Chip } from '../Chip';
 import { openDirections, openKakaoSearch, openPlace, placeCoord } from '../kakao';
 import { today } from '../storage';
 import { C, s } from '../theme';
-import { useWishlist, WishItem } from '../wishlist';
+import { linkSource, useWishlist, WishItem } from '../wishlist';
 
 type Props = {
   onFind: () => void; // 맛집/장소 검색 탭으로
   onCourse: (a: Area) => void; // 이 장소 근처로 코스 짜기
   onVisited: (w: WishItem) => void; // 기록으로 옮기기
+  sharedText: string | null; // 다른 앱에서 공유받은 글
+  onSharedDone: () => void;
 };
 
-export function WishScreen({ onFind, onCourse, onVisited }: Props) {
-  const { list, patch, remove, add } = useWishlist();
+export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDone }: Props) {
+  const { list, patch, remove, upsert } = useWishlist();
+  const [adding, setAdding] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sharedText) {
+      setAdding(sharedText);
+      onSharedDone();
+    }
+  }, [sharedText]);
   const [filter, setFilter] = useState<'todo' | 'done'>('todo');
-  const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
 
@@ -24,11 +34,9 @@ export function WishScreen({ onFind, onCourse, onVisited }: Props) {
   const done = list.filter((w) => w.visitedAt);
   const data = filter === 'todo' ? todo : done;
 
-  const addMemo = () => {
-    const name = newName.trim();
-    if (!name) return;
-    add({ id: `memo-${Date.now()}`, name, category: '직접 적음', address: '', memo: '', addedAt: new Date().toISOString() });
-    setNewName('');
+  const saveNew = (w: WishItem) => {
+    upsert(w);
+    setAdding(null);
     setFilter('todo');
   };
 
@@ -38,6 +46,7 @@ export function WishScreen({ onFind, onCourse, onVisited }: Props) {
   };
 
   return (
+    <View style={s.screen}>
     <FlatList
       style={s.screen}
       contentContainerStyle={s.pad}
@@ -49,19 +58,10 @@ export function WishScreen({ onFind, onCourse, onVisited }: Props) {
           <Text style={s.h1}>가고 싶은 곳 💝</Text>
           <Text style={s.sub}>같이 가보고 싶은 곳을 모아두고, 다녀오면 기록으로 남겨요</Text>
 
-          <View style={[s.row, { gap: 8, marginTop: 14 }]}>
-            <TextInput
-              style={[s.input, { flex: 1, minWidth: 0, width: 0, marginBottom: 0 }]}
-              value={newName}
-              onChangeText={setNewName}
-              placeholder="직접 적기 예: 부산 감천문화마을"
-              returnKeyType="done"
-              onSubmitEditing={addMemo}
-            />
-            <Pressable onPress={addMemo} style={{ backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', alignSelf: 'stretch' }}>
-              <Text style={s.btnText}>추가</Text>
-            </Pressable>
-          </View>
+          <Pressable style={[s.btn, { marginTop: 14 }]} onPress={() => setAdding('')}>
+            <Text style={s.btnText}>＋ 가고 싶은 곳 추가 (링크 붙여넣기)</Text>
+          </Pressable>
+          <Text style={[s.sub, { fontSize: 12, marginTop: 8, lineHeight: 18 }]}>💡 인스타에서 게시물 → 공유(종이비행기) → 더보기/다른 앱 → '우리 데이트'를 누르면 바로 여기로 와요</Text>
           <Pressable style={s.btnGhost} onPress={onFind}>
             <Text style={s.btnGhostText}>🔎 카카오맵에서 찾아서 ♥ 찜하기</Text>
           </Pressable>
@@ -113,6 +113,11 @@ export function WishScreen({ onFind, onCourse, onVisited }: Props) {
             </Pressable>
           )}
 
+          {!!w.link && (
+            <Pressable onPress={() => Linking.openURL(w.link!)} style={{ marginTop: 8 }}>
+              <Text style={{ color: C.primary, fontSize: 13, fontWeight: '600' }}>📷 {linkSource(w.link)} 게시물 다시 보기 ›</Text>
+            </Pressable>
+          )}
           <View style={[s.row, { gap: 8, marginTop: 10 }]}>
             {w.place ? <SmallBtn label="길찾기" onPress={() => openDirections(w.place!)} /> : <SmallBtn label="지도" onPress={() => openKakaoSearch(w.name)} />}
             <SmallBtn label="근처 코스" onPress={() => courseFrom(w)} />
@@ -131,6 +136,10 @@ export function WishScreen({ onFind, onCourse, onVisited }: Props) {
         </View>
       )}
     />
+    <Modal visible={adding !== null} animationType="slide" onRequestClose={() => setAdding(null)}>
+      {adding !== null && <AddWishModal sharedText={adding} onSave={saveNew} onCancel={() => setAdding(null)} />}
+    </Modal>
+    </View>
   );
 }
 

@@ -13,7 +13,27 @@ export type WishItem = {
   memo: string;
   addedAt: string;
   visitedAt?: string; // 다녀온 날
+  link?: string; // 인스타·블로그 등 원본 링크
 };
+
+// 공유받은 글에서 링크와 장소 이름 추측
+export function parseShared(text: string): { link: string; name: string } {
+  const link = text.match(/https?:\/\/[^\s]+/)?.[0] ?? '';
+  const lines = text
+    .split('\n')
+    .map((l) => l.replace(/https?:\/\/[^\s]+/g, '').replace(/\[[^\]]*\]/g, '').trim())
+    .filter((l) => l && l.length <= 40);
+  return { link, name: lines[0] ?? '' };
+}
+
+export function linkSource(link: string) {
+  if (/instagram\.com|instagr\.am/.test(link)) return '인스타';
+  if (/naver\.(me|com)/.test(link)) return '네이버';
+  if (/kakao\.com|kko\.to/.test(link)) return '카카오맵';
+  if (/youtu\.?be/.test(link)) return '유튜브';
+  if (/tiktok\.com/.test(link)) return '틱톡';
+  return '링크';
+}
 
 const KEY = 'wishlist';
 
@@ -70,6 +90,13 @@ export function useWishlist() {
   const patch = (id: string, p: Partial<WishItem>) => update((l) => l.map((w) => (w.id === id ? { ...w, ...p } : w)));
   const remove = (id: string) => update((l) => l.filter((w) => w.id !== id));
   const add = (item: WishItem) => update((l) => (l.some((w) => w.id === item.id) ? l : [item, ...l]));
+  // 같은 장소면 링크·메모를 합치고 맨 위로
+  const upsert = (item: WishItem) =>
+    update((l) => {
+      const old = l.find((w) => w.id === item.id);
+      const merged = old ? { ...old, ...item, link: item.link || old.link, memo: item.memo || old.memo, addedAt: old.addedAt } : item;
+      return [merged, ...l.filter((w) => w.id !== item.id)];
+    });
 
-  return { list, loaded, has, toggle, patch, remove, add };
+  return { list, loaded, has, toggle, patch, remove, add, upsert };
 }

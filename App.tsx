@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, Text, View } from 'react-native';
 import { CourseScreen } from './src/screens/CourseScreen';
 import { FoodScreen } from './src/screens/FoodScreen';
@@ -10,6 +10,7 @@ import { KakaoPlace } from './src/kakao';
 import { Area } from './src/AreaPicker';
 import { WishScreen } from './src/screens/WishScreen';
 import { WishItem } from './src/wishlist';
+import { useSharedText } from './src/incomingShare';
 
 type Tab = 'course' | 'food' | 'wish' | 'record';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -23,6 +24,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('course');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [startArea, setStartArea] = useState<Area | null>(null);
+  const shared = useSharedText();
+
+  // 인스타 등에서 공유받으면 '가고 싶은 곳'으로 이동해 저장 화면 열기
+  useEffect(() => {
+    if (shared.text) setTab('wish');
+  }, [shared.text]);
 
   const saveCourse = (label: string, places: string[]) => {
     setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → ') });
@@ -50,7 +57,7 @@ export default function App() {
       <View style={{ flex: 1, paddingTop: 24 }}>
         {tab === 'course' && <CourseScreen onSave={saveCourse} onNeedKey={() => setTab('food')} startArea={startArea} />}
         {tab === 'food' && <FoodScreen onRecord={recordPlace} />}
-        {tab === 'wish' && <WishScreen onFind={() => setTab('food')} onCourse={courseFrom} onVisited={recordWish} />}
+        {tab === 'wish' && <WishScreen onFind={() => setTab('food')} onCourse={courseFrom} onVisited={recordWish} sharedText={shared.text} onSharedDone={shared.consume} />}
         {tab === 'record' && <RecordScreen draft={draft} clearDraft={() => setDraft(null)} />}
       </View>
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff', paddingBottom: 6 }}>
