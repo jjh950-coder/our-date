@@ -11,6 +11,7 @@ import { Area } from './src/AreaPicker';
 import { WishScreen } from './src/screens/WishScreen';
 import { WishItem } from './src/wishlist';
 import { useSharedText } from './src/incomingShare';
+import { KeyboardSafe, useKeyboardVisible } from './src/keyboard';
 
 type Tab = 'course' | 'food' | 'wish' | 'record';
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -25,6 +26,7 @@ export default function App() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [startArea, setStartArea] = useState<Area | null>(null);
   const shared = useSharedText();
+  const keyboardOpen = useKeyboardVisible();
 
   // 인스타 등에서 공유받으면 '가고 싶은 곳'으로 이동해 저장 화면 열기
   useEffect(() => {
@@ -54,23 +56,35 @@ export default function App() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
-      <View style={{ flex: 1, paddingTop: 24 }}>
-        {tab === 'course' && <CourseScreen onSave={saveCourse} onNeedKey={() => setTab('food')} startArea={startArea} />}
-        {tab === 'food' && <FoodScreen onRecord={recordPlace} />}
-        {tab === 'wish' && <WishScreen onFind={() => setTab('food')} onCourse={courseFrom} onVisited={recordWish} sharedText={shared.text} onSharedDone={shared.consume} />}
-        {tab === 'record' && <RecordScreen draft={draft} clearDraft={() => setDraft(null)} />}
-      </View>
-      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff', paddingBottom: 6 }}>
-        {TABS.map((t) => (
-          <Pressable key={t.key} onPress={() => {
-              setStartArea(null);
-              setTab(t.key);
-            }} style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}>
-            <Text style={{ fontSize: 22, opacity: tab === t.key ? 1 : 0.45 }}>{t.icon}</Text>
-            <Text style={{ fontSize: 12, marginTop: 2, color: tab === t.key ? C.primary : C.sub, fontWeight: tab === t.key ? '700' : '500' }}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <KeyboardSafe>
+        <View style={{ flex: 1, paddingTop: 24 }}>
+          {tab === 'course' && <CourseScreen onSave={saveCourse} onNeedKey={() => setTab('food')} startArea={startArea} />}
+          {tab === 'food' && <FoodScreen onRecord={recordPlace} />}
+          {tab === 'wish' && (
+            <WishScreen onFind={() => setTab('food')} onCourse={courseFrom} onVisited={recordWish} sharedText={shared.text} onSharedDone={shared.consume} />
+          )}
+          {tab === 'record' && <RecordScreen draft={draft} clearDraft={() => setDraft(null)} />}
+        </View>
+        {!keyboardOpen && (
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: '#fff', paddingBottom: 6 }}>
+            {TABS.map((t) => (
+              <Pressable
+                key={t.key}
+                onPress={() => {
+                  setStartArea(null);
+                  setTab(t.key);
+                }}
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}
+              >
+                <Text style={{ fontSize: 22, opacity: tab === t.key ? 1 : 0.45 }}>{t.icon}</Text>
+                <Text style={{ fontSize: 12, marginTop: 2, color: tab === t.key ? C.primary : C.sub, fontWeight: tab === t.key ? '700' : '500' }}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </KeyboardSafe>
     </SafeAreaView>
   );
 }

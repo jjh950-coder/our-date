@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardSafe, useFormScroll } from '../keyboard';
 import { ENV_KEY, KakaoError, KakaoPlace, searchPlaces, shortCategory } from '../kakao';
 import { useStored } from '../storage';
 import { C, s } from '../theme';
@@ -16,6 +17,7 @@ export function AddWishModal({ sharedText, onSave, onCancel }: { sharedText: str
   const [err, setErr] = useState('');
   const [savedKey] = useStored<string>('kakaoKey', '');
   const key = savedKey || ENV_KEY;
+  const form = useFormScroll();
 
   const find = async () => {
     if (!name.trim()) {
@@ -52,8 +54,8 @@ export function AddWishModal({ sharedText, onSave, onCancel }: { sharedText: str
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={s.screen} contentContainerStyle={[s.pad, { paddingTop: 56 }]} keyboardShouldPersistTaps="handled">
+    <KeyboardSafe>
+      <ScrollView ref={form.ref} style={s.screen} contentContainerStyle={[s.pad, { paddingTop: 56 }]} keyboardShouldPersistTaps="handled">
         <View style={[s.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
           <Pressable onPress={onCancel} hitSlop={10}>
             <Text style={{ color: C.sub, fontWeight: '600' }}>취소</Text>
@@ -65,7 +67,7 @@ export function AddWishModal({ sharedText, onSave, onCancel }: { sharedText: str
         </View>
 
         <Text style={s.h2}>링크 (인스타·블로그 등)</Text>
-        <TextInput style={s.input} value={link} onChangeText={setLink} placeholder="게시물 링크를 붙여넣으세요 (선택)" autoCapitalize="none" autoCorrect={false} />
+        <TextInput {...form.field('link')} style={s.input} value={link} onChangeText={setLink} placeholder="게시물 링크를 붙여넣으세요 (선택)" autoCapitalize="none" autoCorrect={false} />
         {!!link && /^https?:\/\//.test(link) && (
           <Pressable onPress={() => Linking.openURL(link)} style={{ marginTop: -4, marginBottom: 4 }}>
             <Text style={{ color: C.primary, fontWeight: '600', fontSize: 13 }}>{linkSource(link)}에서 게시물 열어 가게 이름 확인하기 ›</Text>
@@ -73,7 +75,7 @@ export function AddWishModal({ sharedText, onSave, onCancel }: { sharedText: str
         )}
 
         <Text style={s.h2}>가게·장소 이름</Text>
-        <TextInput style={s.input} value={name} onChangeText={(v) => { setName(v); setPlace(null); }} placeholder="예: 성수 ○○파스타" returnKeyType="search" onSubmitEditing={key ? find : undefined} />
+        <TextInput {...form.field('name')} style={s.input} value={name} onChangeText={(v) => { setName(v); setPlace(null); }} placeholder="예: 성수 ○○파스타" returnKeyType="search" onSubmitEditing={key ? find : undefined} />
 
         {key ? (
           place ? (
@@ -103,12 +105,12 @@ export function AddWishModal({ sharedText, onSave, onCancel }: { sharedText: str
         {!!err && <Text style={{ color: C.primary, marginTop: 10, fontSize: 13 }}>{err}</Text>}
 
         <Text style={s.h2}>메모</Text>
-        <TextInput style={[s.input, { minHeight: 70 }]} multiline value={memo} onChangeText={setMemo} placeholder="예: 크림파스타 유명, 주말 웨이팅 김" />
+        <TextInput {...form.field('memo')} style={[s.input, { minHeight: 70 }]} multiline value={memo} onChangeText={setMemo} placeholder="예: 크림파스타 유명, 주말 웨이팅 김" />
 
         <Pressable style={[s.btn, !canSave && { opacity: 0.4 }]} disabled={!canSave} onPress={save}>
           <Text style={s.btnText}>💝 찜하기</Text>
         </Pressable>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }

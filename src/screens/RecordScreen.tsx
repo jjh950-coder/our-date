@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardSafe, useFormScroll } from '../keyboard';
 import { Stars } from '../Chip';
 import { DateRecord, daysSince, today, useStored } from '../storage';
 import { C, s } from '../theme';
@@ -180,6 +181,7 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
   });
   const set = <K extends keyof DateRecord>(k: K, v: DateRecord[K]) => setR((p) => ({ ...p, [k]: v }));
   const dateOk = daysSince(r.date) !== null;
+  const form = useFormScroll();
 
   const addPhotos = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -195,8 +197,8 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={s.screen} contentContainerStyle={[s.pad, { paddingTop: 56 }]} keyboardShouldPersistTaps="handled">
+    <KeyboardSafe>
+      <ScrollView ref={form.ref} style={s.screen} contentContainerStyle={[s.pad, { paddingTop: 56 }]} keyboardShouldPersistTaps="handled">
         <View style={[s.row, { justifyContent: 'space-between', marginBottom: 12 }]}>
           <Pressable onPress={onCancel}>
             <Text style={{ color: C.sub, fontWeight: '600' }}>취소</Text>
@@ -208,17 +210,17 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
         </View>
 
         <Text style={s.h2}>날짜</Text>
-        <TextInput style={s.input} value={r.date} onChangeText={(v) => set('date', v)} placeholder="YYYY-MM-DD" />
+        <TextInput {...form.field('date')} style={s.input} value={r.date} onChangeText={(v) => set('date', v)} placeholder="YYYY-MM-DD" />
         <Text style={s.h2}>제목</Text>
-        <TextInput style={s.input} value={r.title} onChangeText={(v) => set('title', v)} placeholder="예: 성수동 첫 데이트" />
+        <TextInput {...form.field('title')} style={s.input} value={r.title} onChangeText={(v) => set('title', v)} placeholder="예: 성수동 첫 데이트" />
         <Text style={s.h2}>지역</Text>
-        <TextInput style={s.input} value={r.region} onChangeText={(v) => set('region', v)} placeholder="예: 부산 해운대" />
+        <TextInput {...form.field('region')} style={s.input} value={r.region} onChangeText={(v) => set('region', v)} placeholder="예: 부산 해운대" />
         <Text style={s.h2}>다녀온 곳</Text>
-        <TextInput style={[s.input, { minHeight: 70 }]} multiline value={r.places} onChangeText={(v) => set('places', v)} placeholder="카페 → 산책 → 저녁" />
+        <TextInput {...form.field('places')} style={[s.input, { minHeight: 70 }]} multiline value={r.places} onChangeText={(v) => set('places', v)} placeholder="카페 → 산책 → 저녁" />
         <Text style={s.h2}>오늘 데이트 별점</Text>
         <Stars value={r.rating} onChange={(n) => set('rating', n)} size={32} />
         <Text style={s.h2}>메모</Text>
-        <TextInput style={[s.input, { minHeight: 100 }]} multiline value={r.memo} onChangeText={(v) => set('memo', v)} placeholder="기억하고 싶은 순간을 남겨보세요" />
+        <TextInput {...form.field('memo')} style={[s.input, { minHeight: 100 }]} multiline value={r.memo} onChangeText={(v) => set('memo', v)} placeholder="기억하고 싶은 순간을 남겨보세요" />
         <Text style={s.h2}>사진</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {r.photos.map((p, i) => (
@@ -235,6 +237,6 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
           <Text style={s.btnText}>저장하기</Text>
         </Pressable>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }

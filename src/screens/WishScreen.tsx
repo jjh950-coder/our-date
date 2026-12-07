@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { AddWishModal } from './AddWishModal';
 import { Area } from '../AreaPicker';
@@ -19,6 +19,7 @@ type Props = {
 export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDone }: Props) {
   const { list, patch, remove, upsert } = useWishlist();
   const [adding, setAdding] = useState<string | null>(null);
+  const listRef = useRef<FlatList<WishItem>>(null);
 
   useEffect(() => {
     if (sharedText) {
@@ -48,6 +49,8 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
   return (
     <View style={s.screen}>
     <FlatList
+      ref={listRef}
+      onScrollToIndexFailed={() => {}}
       style={s.screen}
       contentContainerStyle={s.pad}
       data={data}
@@ -77,7 +80,7 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
           {filter === 'todo' ? '아직 찜한 곳이 없어요.\n맛집 검색이나 코스 추천에서 ♥를 눌러 보세요!' : '다녀온 곳이 아직 없어요'}
         </Text>
       }
-      renderItem={({ item: w }) => (
+      renderItem={({ item: w, index }) => (
         <View style={[s.card, w.visitedAt && { opacity: 0.75 }]}>
           <View style={[s.row, { alignItems: 'flex-start' }]}>
             <Pressable style={{ flex: 1 }} onPress={() => (w.place ? openPlace(w.place) : openKakaoSearch(w.name))}>
@@ -105,6 +108,7 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
               value={w.memo}
               onChangeText={(v) => patch(w.id, { memo: v })}
               onBlur={() => setEditing(null)}
+              onFocus={() => setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.1 }), 350)}
               placeholder="예: 주말 저녁엔 웨이팅 길대, 기념일에 가자"
             />
           ) : (
