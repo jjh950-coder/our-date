@@ -7,6 +7,7 @@ import { openDirections, openKakaoSearch, openPlace, placeCoord } from '../kakao
 import { today } from '../storage';
 import { C, s } from '../theme';
 import { linkSource, useWishlist, WishItem } from '../wishlist';
+import { openNaver } from '../naver';
 
 type Props = {
   onFind: () => void; // 맛집/장소 검색 탭으로
@@ -124,6 +125,7 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
           )}
           <View style={[s.row, { gap: 8, marginTop: 10 }]}>
             {w.place ? <SmallBtn label="길찾기" onPress={() => openDirections(w.place!)} /> : <SmallBtn label="지도" onPress={() => openKakaoSearch(w.name)} />}
+            <SmallBtn label="네이버" onPress={() => openNaver(w.place ?? { place_name: w.name, address_name: w.address })} />
             <SmallBtn label="근처 코스" onPress={() => courseFrom(w)} />
             {w.visitedAt ? (
               <SmallBtn label="안 간 걸로" onPress={() => patch(w.id, { visitedAt: undefined })} />

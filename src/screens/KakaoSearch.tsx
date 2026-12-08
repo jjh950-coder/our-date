@@ -4,6 +4,8 @@ import { Chip } from '../Chip';
 import { Area, AreaPicker } from '../AreaPicker';
 import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, searchPlaces, shortCategory } from '../kakao';
 import { useStored } from '../storage';
+import { EMPTY_NAVER, formatCount, hasNaver, NaverError, NaverKeys, openNaver, reviewCounts } from '../naver';
+import { KeySettings } from './KeySettings';
 import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
@@ -21,6 +23,10 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
   const wish = useWishlist();
+  const [naver, setNaver] = useStored<NaverKeys>('naverKeys', EMPTY_NAVER);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [sortMode, setSortMode] = useState<'review' | 'accuracy'>('review');
+  const [naverWarn, setNaverWarn] = useState('');
 
   const run = async (nextPage = 1, a: Area | null = area) => {
     const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시' };
@@ -35,6 +41,12 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
     try {
       const r = await searchPlaces(key, query, category, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
       setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
+      if (hasNaver(naver)) {
+        setNaverWarn('');
+        reviewCounts(naver, r.places)
+          .then((c) => setCounts((prev) => ({ ...prev, ...c })))
+          .catch((e) => setNaverWarn(e instanceof NaverError ? e.message : '리뷰 수를 가져오지 못했어요.'));
+      }
       setPage(nextPage);
       setIsEnd(r.isEnd);
       setSearched(true);
@@ -48,11 +60,26 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const isFav = (p: KakaoPlace) => wish.has(p.id);
   const toggleFav = (p: KakaoPlace) => wish.toggle(wishFromPlace(p));
 
-  if (!key || keyEdit) {
+  if (key && keyEdit) {
+    return (
+      <KeySettings
+        kakao={savedKey}
+        naver={naver}
+        onCancel={() => setKeyEdit(false)}
+        onSave={(k, n) => {
+          if (k) setSavedKey(k);
+          setNaver(n);
+          setKeyEdit(false);
+        }}
+      />
+    );
+  }
+  if (!key) {
     return <KeySetup initial={savedKey} onSave={(k) => { setSavedKey(k); setKeyEdit(false); }} onCancel={key ? () => setKeyEdit(false) : undefined} />;
   }
 
-  const data = results;
+  const byReview = hasNaver(naver) && sortMode === 'review';
+  const data = byReview ? [...results].sort((a, b) => (counts[b.id] ?? -1) - (counts[a.id] ?? -1)) : results;
 
   return (
     <FlatList
@@ -94,6 +121,17 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
             ))}
           </View>
           {!!error && <Text style={{ color: C.primary, marginTop: 12, fontWeight: '600' }}>{error}</Text>}
+          {hasNaver(naver) ? (
+            <View style={[s.wrap, { marginTop: 14 }]}>
+              <Chip label="📝 리뷰 많은 순" active={sortMode === 'review'} onPress={() => setSortMode('review')} />
+              <Chip label="검색 정확도 순" active={sortMode === 'accuracy'} onPress={() => setSortMode('accuracy')} />
+            </View>
+          ) : (
+            <Pressable onPress={() => setKeyEdit(true)} style={{ marginTop: 12 }}>
+              <Text style={{ color: C.primary, fontSize: 13, fontWeight: '600' }}>⭐ 네이버 키를 넣으면 블로그 리뷰 많은 순으로 볼 수 있어요 ›</Text>
+            </Pressable>
+          )}
+          {!!naverWarn && <Text style={{ color: C.sub, marginTop: 8, fontSize: 12 }}>⚠️ {naverWarn}</Text>}
           <View style={{ height: 16 }} />
         </View>
       }
@@ -118,7 +156,10 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
           <View style={s.row}>
             <Pressable style={{ flex: 1 }} onPress={() => openPlace(item)}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: C.text }}>{item.place_name}</Text>
-              <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>{shortCategory(item.category_name)}</Text>
+              <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>
+                {shortCategory(item.category_name)}
+                {counts[item.id] != null ? `  ·  📝 블로그 리뷰 ${formatCount(counts[item.id])}건` : ''}
+              </Text>
               <Text style={[s.sub, { marginTop: 4 }]}>{item.road_address_name || item.address_name}</Text>
               {!!item.phone && <Text style={[s.sub, { marginTop: 2 }]}>{item.phone}</Text>}
             </Pressable>
@@ -127,9 +168,10 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
             </Pressable>
           </View>
           <View style={[s.row, { gap: 8, marginTop: 10 }]}>
-            <SmallBtn label="지도 보기" onPress={() => openPlace(item)} />
+            <SmallBtn label="지도" onPress={() => openPlace(item)} />
+            <SmallBtn label="네이버" onPress={() => openNaver(item)} />
             <SmallBtn label="길찾기" onPress={() => openDirections(item)} />
-            <SmallBtn label="기록하기" onPress={() => onRecord(item)} />
+            <SmallBtn label="기록" onPress={() => onRecord(item)} />
           </View>
         </View>
       )}

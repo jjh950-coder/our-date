@@ -1,6 +1,7 @@
 import { Area } from './AreaPicker';
 import { Mood, Step, STEPS } from './data';
 import { CategoryName, Coord, KakaoPlace, placeCoord, searchPlaces } from './kakao';
+import { hasNaver, NaverError, NaverKeys, reviewCounts } from './naver';
 
 type MoodKey = Mood | 'any';
 
@@ -51,12 +52,14 @@ const PLAN: Record<Step, { category: CategoryName | ''; fallback: string; kw: Re
   },
 };
 
-export type CourseStop = { step: Step; keyword: string; place: KakaoPlace };
+export type CourseStop = { step: Step; keyword: string; place: KakaoPlace; reviews?: number };
+
+export type CourseOpts = { naver?: NaverKeys; onWarn?: (msg: string) => void };
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 // 한 단계 장소 찾기: 앞 장소 근처(걸어갈 거리) → 안 되면 지역 전체 → 기본 키워드
-export async function findStop(key: string, area: Area, mood: Mood | null, step: Step, prev: Coord | undefined, usedIds: string[]): Promise<CourseStop | null> {
+export async function findStop(key: string, area: Area, mood: Mood | null, step: Step, prev: Coord | undefined, usedIds: string[], opts: CourseOpts = {}): Promise<CourseStop | null> {
   const plan = PLAN[step];
   const keyword = pick(plan.kw[mood ?? 'any']);
   const tries: { query: string; near?: Coord; radius?: number }[] = [];
@@ -71,16 +74,29 @@ export async function findStop(key: string, area: Area, mood: Mood | null, step:
   for (const t of tries) {
     const r = await searchPlaces(key, t.query, plan.category, { near: t.near, radius: t.radius, size: 15 });
     const fresh = r.places.filter((p) => !usedIds.includes(p.id));
-    if (fresh.length) return { step, keyword, place: pick(fresh.slice(0, 8)) };
+    if (!fresh.length) continue;
+    const top = fresh.slice(0, 8);
+    // 네이버 키가 있으면: 블로그 리뷰가 많은 상위 3곳 중에서 고르기
+    if (hasNaver(opts.naver)) {
+      try {
+        const counts = await reviewCounts(opts.naver!, top);
+        const ranked = [...top].sort((a, b) => (counts[b.id] ?? -1) - (counts[a.id] ?? -1));
+        const chosen = pick(ranked.slice(0, 3));
+        return { step, keyword, place: chosen, reviews: counts[chosen.id] };
+      } catch (e) {
+        opts.onWarn?.(e instanceof NaverError ? e.message : '리뷰 수를 못 가져와서 그냥 골랐어요.');
+      }
+    }
+    return { step, keyword, place: pick(top) };
   }
   return null;
 }
 
-export async function buildCourse(key: string, area: Area, mood: Mood | null): Promise<CourseStop[]> {
+export async function buildCourse(key: string, area: Area, mood: Mood | null, opts: CourseOpts = {}): Promise<CourseStop[]> {
   const stops: CourseStop[] = [];
   let prev = area.near;
   for (const step of STEPS) {
-    const stop = await findStop(key, area, mood, step, prev, stops.map((s) => s.place.id));
+    const stop = await findStop(key, area, mood, step, prev, stops.map((s) => s.place.id), opts);
     if (stop) {
       stops.push(stop);
       prev = placeCoord(stop.place);
