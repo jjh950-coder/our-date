@@ -6,7 +6,6 @@ import { Stars } from '../Chip';
 import { costTotal, DateRecord, daysSince, DEFAULT_NAMES, Names, today, useStored, won } from '../storage';
 import { CostEditor, payerLabel } from './CostEditor';
 import { CostView } from './CostView';
-import { DateMapView } from './DateMapView';
 import { C, s } from '../theme';
 
 export type Draft = Partial<DateRecord>;
@@ -17,7 +16,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
   const [editing, setEditing] = useState<Draft | null>(null);
   const [viewing, setViewing] = useState<DateRecord | null>(null);
   const [annivEdit, setAnnivEdit] = useState(false);
-  const [view, setView] = useState<'list' | 'map' | 'cost'>('list');
+  const [view, setView] = useState<'list' | 'cost'>('list');
 
   useEffect(() => {
     if (draft) {
@@ -45,7 +44,6 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
         {(
           [
             ['list', '📔 기록'],
-            ['map', '🗺️ 지도'],
             ['cost', '💸 정산'],
           ] as const
         ).map(([k, label]) => (
@@ -58,7 +56,6 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
           </Pressable>
         ))}
       </View>
-      {view === 'map' && <DateMapView records={records} setRecords={setRecords} onOpen={setViewing} />}
       {view === 'cost' && <CostView records={records} onOpen={setViewing} />}
       {view === 'list' && (
         <FlatList
@@ -132,7 +129,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
         />
       )}
 
-      {view !== 'map' && (
+      {
         <Pressable
           onPress={() => setEditing({})}
           style={{
@@ -154,7 +151,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
         >
           <Text style={{ color: '#fff', fontSize: 30, marginTop: -2 }}>+</Text>
         </Pressable>
-      )}
+      }
 
       <Modal visible={!!viewing} animationType="slide" onRequestClose={() => setViewing(null)}>
         {viewing && <Detail rec={viewing} onClose={() => setViewing(null)} onEdit={() => setEditing(viewing)} onDelete={() => remove(viewing.id)} />}
@@ -248,9 +245,6 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
     rating: initial.rating ?? 5,
     memo: initial.memo ?? '',
     photos: initial.photos ?? [],
-    pins: initial.pins,
-    pinsChecked: initial.pinsChecked,
-    pinsAuto: initial.pinsAuto,
     costs: initial.costs ?? [],
   });
   const [names] = useStored<Names>('names', DEFAULT_NAMES);
@@ -297,10 +291,9 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
           style={[s.input, { minHeight: 70 }]}
           multiline
           value={r.places}
-          onChangeText={(v) => setR((p) => ({ ...p, places: v, pinsChecked: false, ...(p.pinsAuto ? { pins: undefined, pinsAuto: false } : {}) }))}
+          onChangeText={(v) => set('places', v)}
           placeholder="카페 → 산책 → 저녁"
         />
-        {!!r.pins?.length && !r.pinsAuto && <Text style={[s.sub, { fontSize: 12, marginTop: -4 }]}>📍 데이트 지도에 {r.pins.length}곳 표시돼요</Text>}
         <Text style={s.h2}>오늘 데이트 별점</Text>
         <Stars value={r.rating} onChange={(n) => set('rating', n)} size={32} />
         <Text style={s.h2}>데이트 비용</Text>

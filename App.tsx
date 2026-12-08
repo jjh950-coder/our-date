@@ -5,8 +5,8 @@ import { CourseScreen } from './src/screens/CourseScreen';
 import { FoodScreen } from './src/screens/FoodScreen';
 import { Draft, RecordScreen } from './src/screens/RecordScreen';
 import { C } from './src/theme';
-import { Pin, today } from './src/storage';
-import { KakaoPlace, pinFromPlace } from './src/kakao';
+import { today } from './src/storage';
+import { KakaoPlace } from './src/kakao';
 import { Area } from './src/AreaPicker';
 import { WishScreen } from './src/screens/WishScreen';
 import { WishItem } from './src/wishlist';
@@ -33,18 +33,18 @@ export default function App() {
     if (shared.text) setTab('wish');
   }, [shared.text]);
 
-  const saveCourse = (label: string, places: string[], pins?: Pin[]) => {
-    setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → '), pins });
+  const saveCourse = (label: string, places: string[]) => {
+    setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → ') });
     setTab('record');
   };
 
   const recordPlace = (p: KakaoPlace) => {
-    setDraft({ date: today(), title: p.place_name, places: `${p.place_name} (${p.road_address_name || p.address_name})`, pins: [pinFromPlace(p)] });
+    setDraft({ date: today(), title: p.place_name, places: `${p.place_name} (${p.road_address_name || p.address_name})` });
     setTab('record');
   };
 
   const recordWish = (w: WishItem) => {
-    setDraft({ date: today(), title: w.name, places: w.address ? `${w.name} (${w.address})` : w.name, memo: w.memo, pins: w.place ? [pinFromPlace(w.place)] : undefined });
+    setDraft({ date: today(), title: w.name, places: w.address ? `${w.name} (${w.address})` : w.name, memo: w.memo });
     setTab('record');
   };
 

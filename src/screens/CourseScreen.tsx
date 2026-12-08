@@ -3,15 +3,15 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { Area, AreaPicker } from '../AreaPicker';
 import { Chip } from '../Chip';
 import { makeCourse, Mood, MOODS, REGIONS, Step } from '../data';
-import { distanceM, ENV_KEY, pinFromPlace, formatDist, KakaoError, openDirections, openKakaoSearch, openPlace, placeCoord, shortCategory } from '../kakao';
+import { distanceM, ENV_KEY, formatDist, KakaoError, openDirections, openKakaoSearch, openPlace, placeCoord, shortCategory } from '../kakao';
 import { buildCourse, CourseStop, findStop } from '../realCourse';
-import { Pin, useStored } from '../storage';
+import { useStored } from '../storage';
 import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
 const STEP_ICON: Record<Step, string> = { 카페: '☕', 놀거리: '🎡', 식사: '🍽️', 밤: '🌙' };
 
-type SaveFn = (label: string, places: string[], pins?: Pin[]) => void;
+type SaveFn = (label: string, places: string[]) => void;
 
 export function CourseScreen({ onSave, onNeedKey, startArea }: { onSave: SaveFn; onNeedKey: () => void; startArea?: Area | null }) {
   const [savedKey, , loaded] = useStored<string>('kakaoKey', '');
@@ -131,7 +131,7 @@ function RealCourse({ apiKey, onSave, startArea }: { apiKey: string; onSave: Sav
               </View>
             );
           })}
-          <Pressable style={s.btnGhost} onPress={() => onSave(courseArea?.label.replace('📍 ', '') ?? '', stops.map((x) => x.place.place_name), stops.map((x) => pinFromPlace(x.place)))}>
+          <Pressable style={s.btnGhost} onPress={() => onSave(courseArea?.label.replace('📍 ', '') ?? '', stops.map((x) => x.place.place_name))}>
             <Text style={s.btnGhostText}>이 코스로 데이트 기록하기</Text>
           </Pressable>
         </>

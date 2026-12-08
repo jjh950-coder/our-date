@@ -10,13 +10,8 @@ export type DateRecord = {
   rating: number;
   memo: string;
   photos: string[];
-  pins?: Pin[]; // 지도에 표시할 장소 위치
-  pinsChecked?: boolean; // 다녀온 곳 글자로 위치 찾기를 이미 해봤는지
-  pinsAuto?: boolean; // 위치를 글자로 자동으로 찾은 경우
   costs?: CostItem[]; // 데이트 비용
 };
-
-export type Pin = { name: string; x: number; y: number; address?: string };
 
 export type Payer = 'me' | 'partner' | 'together';
 export type CostItem = { id: string; label: string; category: string; amount: number; payer: Payer };

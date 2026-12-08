@@ -69,10 +69,6 @@ export async function regionName(key: string, c: Coord): Promise<string> {
   return d ? [d.region_1depth_name, d.region_2depth_name, d.region_3depth_name].filter(Boolean).join(' ') : '';
 }
 
-export function pinFromPlace(p: KakaoPlace) {
-  return { name: p.place_name, x: parseFloat(p.x), y: parseFloat(p.y), address: p.road_address_name || p.address_name };
-}
-
 export function placeCoord(p: KakaoPlace): Coord {
   return { x: parseFloat(p.x), y: parseFloat(p.y) };
 }
