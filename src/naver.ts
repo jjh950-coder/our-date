@@ -2,7 +2,7 @@ import { Linking } from 'react-native';
 import { KakaoPlace } from './kakao';
 
 // 네이버 검색 API(블로그)로 "동네 + 가게 이름" 블로그 글 수 = 리뷰가 얼마나 많은지의 기준
-// https://developers.naver.com/docs/serviceapi/search/blog/blog.md
+// NAVER API HUB(네이버 클라우드) 블로그 검색: https://api.ncloud-docs.com/docs/naver-api-hub-search-blog
 export type NaverKeys = { id: string; secret: string };
 export const EMPTY_NAVER: NaverKeys = { id: '', secret: '' };
 export const hasNaver = (k: NaverKeys | null | undefined) => !!(k && k.id.trim() && k.secret.trim());
@@ -28,14 +28,14 @@ export async function blogCount(keys: NaverKeys, query: string): Promise<number>
   if (cache.has(query)) return cache.get(query)!;
   let res: Response;
   try {
-    res = await fetch(`https://openapi.naver.com/v1/search/blog.json?display=1&query=${encodeURIComponent(query)}`, {
-      headers: { 'X-Naver-Client-Id': keys.id.trim(), 'X-Naver-Client-Secret': keys.secret.trim() },
+    res = await fetch(`https://naverapihub.apigw.ntruss.com/search/v1/blog?display=1&format=json&query=${encodeURIComponent(query)}`, {
+      headers: { 'X-NCP-APIGW-API-KEY-ID': keys.id.trim(), 'X-NCP-APIGW-API-KEY': keys.secret.trim() },
     });
   } catch {
     throw new NaverError('인터넷 연결을 확인해 주세요.');
   }
   if (res.status === 401) throw new NaverError('네이버 Client ID/Secret이 올바르지 않아요. 키 설정을 확인해 주세요.');
-  if (res.status === 403) throw new NaverError('네이버 개발자센터에서 이 앱에 "검색" API를 추가해 주세요.');
+  if (res.status === 403) throw new NaverError('NAVER API HUB의 Application에서 "블로그 검색" API를 선택했는지 확인해 주세요.');
   if (res.status === 429) throw new NaverError('오늘 네이버 검색 사용량을 다 썼어요. 내일 다시 리뷰 수가 보여요.');
   if (!res.ok) throw new NaverError(`네이버 검색에 실패했어요 (${res.status}).`);
   const json = await res.json();

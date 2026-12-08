@@ -22,10 +22,10 @@ export function KeySettings({ kakao, naver, onSave, onCancel }: { kakao: string;
 
         <Text style={s.h2}>네이버 검색 키 (리뷰 많은 곳 찾기)</Text>
         <Text style={[s.sub, { lineHeight: 20, marginBottom: 8 }]}>
-          네이버 개발자센터 → 애플리케이션 등록 → 사용 API "검색" → 등록 후 나오는 Client ID와 Client Secret을 넣어 주세요.
+          네이버 클라우드(ncloud.com) → NAVER API HUB 신청 → Subscription에서 이용 신청 → Application 등록에서 "블로그 검색" 선택 → 인증 정보의 Client ID와 Client Secret을 넣어 주세요.
         </Text>
-        <Pressable onPress={() => Linking.openURL('https://developers.naver.com/apps/#/register')} style={{ marginBottom: 10 }}>
-          <Text style={{ color: C.primary, fontWeight: '600' }}>네이버 개발자센터 열기 ›</Text>
+        <Pressable onPress={() => Linking.openURL('https://www.ncloud.com/product/applicationService/naverApiHub')} style={{ marginBottom: 10 }}>
+          <Text style={{ color: C.primary, fontWeight: '600' }}>NAVER API HUB 열기 ›</Text>
         </Pressable>
         <TextInput style={s.input} value={id} onChangeText={setId} placeholder="Client ID" {...input} />
         <TextInput style={s.input} value={secret} onChangeText={setSecret} placeholder="Client Secret" {...input} />
