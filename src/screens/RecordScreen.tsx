@@ -1,9 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { KeyboardSafe, useFormScroll } from '../keyboard';
 import { Stars } from '../Chip';
-import { DateRecord, daysSince, today, useStored } from '../storage';
+import { costTotal, DateRecord, daysSince, DEFAULT_NAMES, Names, today, useStored, won } from '../storage';
+import { CostEditor, payerLabel } from './CostEditor';
+import { CostView } from './CostView';
+import { DateMapView } from './DateMapView';
 import { C, s } from '../theme';
 
 export type Draft = Partial<DateRecord>;
@@ -14,6 +17,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
   const [editing, setEditing] = useState<Draft | null>(null);
   const [viewing, setViewing] = useState<DateRecord | null>(null);
   const [annivEdit, setAnnivEdit] = useState(false);
+  const [view, setView] = useState<'list' | 'map' | 'cost'>('list');
 
   useEffect(() => {
     if (draft) {
@@ -37,69 +41,120 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
 
   return (
     <View style={s.screen}>
-      <FlatList
-        contentContainerStyle={s.pad}
-        data={sorted}
-        keyExtractor={(r) => r.id}
-        ListHeaderComponent={
-          <View>
-            <Text style={s.h1}>우리의 데이트 📔</Text>
-            <Pressable style={[s.card, { backgroundColor: C.primarySoft, borderColor: C.primarySoft, marginTop: 12 }]} onPress={() => setAnnivEdit(true)}>
-              {dday && dday > 0 ? (
-                <>
-                  <Text style={{ fontSize: 30, fontWeight: '800', color: C.primary }}>D+{dday}</Text>
-                  <Text style={s.sub}>
-                    {anniv}부터 함께 · 데이트 {records.length}번
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: C.primary, fontWeight: '700' }}>💗 사귄 날을 입력하면 D+day를 보여드려요</Text>
-              )}
-            </Pressable>
-            {annivEdit && (
-              <AnnivEditor
-                initial={anniv}
-                onDone={(v) => {
-                  setAnniv(v);
-                  setAnnivEdit(false);
-                }}
-              />
-            )}
-            <View style={{ height: 8 }} />
-          </View>
-        }
-        ListEmptyComponent={
-          <Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>아직 기록이 없어요.{'\n'}아래 + 버튼으로 첫 데이트를 남겨보세요!</Text>
-        }
-        renderItem={({ item }) => (
-          <Pressable style={[s.card, s.row]} onPress={() => setViewing(item)}>
-            {item.photos[0] ? (
-              <Image source={{ uri: item.photos[0] }} style={{ width: 64, height: 64, borderRadius: 12, marginRight: 12 }} />
-            ) : (
-              <View style={{ width: 64, height: 64, borderRadius: 12, marginRight: 12, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 26 }}>💑</Text>
-              </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={s.sub}>
-                {item.date}
-                {item.region ? ` · ${item.region}` : ''}
-              </Text>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: C.text, marginTop: 2 }} numberOfLines={1}>
-                {item.title || '데이트'}
-              </Text>
-              <Stars value={item.rating} size={14} />
-            </View>
+      <View style={{ flexDirection: 'row', marginHorizontal: 20, marginTop: 4, backgroundColor: C.primarySoft, borderRadius: 12, padding: 4 }}>
+        {(
+          [
+            ['list', '📔 기록'],
+            ['map', '🗺️ 지도'],
+            ['cost', '💸 정산'],
+          ] as const
+        ).map(([k, label]) => (
+          <Pressable
+            key={k}
+            onPress={() => setView(k)}
+            style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: view === k ? '#fff' : 'transparent' }}
+          >
+            <Text style={{ fontWeight: '700', color: view === k ? C.primary : C.sub }}>{label}</Text>
           </Pressable>
-        )}
-      />
+        ))}
+      </View>
+      {view === 'map' && <DateMapView records={records} setRecords={setRecords} onOpen={setViewing} />}
+      {view === 'cost' && <CostView records={records} onOpen={setViewing} />}
+      {view === 'list' && (
+        <FlatList
+          contentContainerStyle={s.pad}
+          data={sorted}
+          keyExtractor={(r) => r.id}
+          ListHeaderComponent={
+            <View>
+              <Text style={s.h1}>우리의 데이트 📔</Text>
+              <Pressable style={[s.card, { backgroundColor: C.primarySoft, borderColor: C.primarySoft, marginTop: 12 }]} onPress={() => setAnnivEdit(true)}>
+                {dday && dday > 0 ? (
+                  <>
+                    <Text style={{ fontSize: 30, fontWeight: '800', color: C.primary }}>D+{dday}</Text>
+                    <Text style={s.sub}>
+                      {anniv}부터 함께 · 데이트 {records.length}번
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: C.primary, fontWeight: '700' }}>💗 사귄 날을 입력하면 D+day를 보여드려요</Text>
+                )}
+              </Pressable>
+              {annivEdit && (
+                <AnnivEditor
+                  initial={anniv}
+                  onDone={(v) => {
+                    setAnniv(v);
+                    setAnnivEdit(false);
+                  }}
+                />
+              )}
+              <View style={{ height: 8 }} />
+            </View>
+          }
+          ListEmptyComponent={
+            <Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>아직 기록이 없어요.{'\n'}아래 + 버튼으로 첫 데이트를 남겨보세요!</Text>
+          }
+          renderItem={({ item }) => (
+            <Pressable style={[s.card, s.row]} onPress={() => setViewing(item)}>
+              {item.photos[0] ? (
+                <Image source={{ uri: item.photos[0] }} style={{ width: 64, height: 64, borderRadius: 12, marginRight: 12 }} />
+              ) : (
+                <View
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 12,
+                    marginRight: 12,
+                    backgroundColor: C.primarySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 26 }}>💑</Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={s.sub}>
+                  {item.date}
+                  {item.region ? ` · ${item.region}` : ''}
+                </Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: C.text, marginTop: 2 }} numberOfLines={1}>
+                  {item.title || '데이트'}
+                </Text>
+                <View style={[s.row, { gap: 8 }]}>
+                  <Stars value={item.rating} size={14} />
+                  {costTotal(item) > 0 && <Text style={[s.sub, { fontSize: 12 }]}>💸 {won(costTotal(item))}</Text>}
+                </View>
+              </View>
+            </Pressable>
+          )}
+        />
+      )}
 
-      <Pressable
-        onPress={() => setEditing({})}
-        style={{ position: 'absolute', right: 20, bottom: 20, width: 58, height: 58, borderRadius: 29, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }}
-      >
-        <Text style={{ color: '#fff', fontSize: 30, marginTop: -2 }}>+</Text>
-      </Pressable>
+      {view !== 'map' && (
+        <Pressable
+          onPress={() => setEditing({})}
+          style={{
+            position: 'absolute',
+            right: 20,
+            bottom: 20,
+            width: 58,
+            height: 58,
+            borderRadius: 29,
+            backgroundColor: C.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            elevation: 4,
+            shadowColor: '#000',
+            shadowOpacity: 0.2,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 3 },
+          }}
+        >
+          <Text style={{ color: '#fff', fontSize: 30, marginTop: -2 }}>+</Text>
+        </Pressable>
+      )}
 
       <Modal visible={!!viewing} animationType="slide" onRequestClose={() => setViewing(null)}>
         {viewing && <Detail rec={viewing} onClose={() => setViewing(null)} onEdit={() => setEditing(viewing)} onDelete={() => remove(viewing.id)} />}
@@ -128,6 +183,7 @@ function AnnivEditor({ initial, onDone }: { initial: string; onDone: (v: string)
 
 function Detail({ rec, onClose, onEdit, onDelete }: { rec: DateRecord; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [names] = useStored<Names>('names', DEFAULT_NAMES);
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.pad, { paddingTop: 56 }]}>
       <Pressable onPress={onClose}>
@@ -158,6 +214,20 @@ function Detail({ rec, onClose, onEdit, onDelete }: { rec: DateRecord; onClose: 
           <Text style={{ color: C.text, lineHeight: 22 }}>{rec.memo}</Text>
         </>
       )}
+      {!!rec.costs?.length && (
+        <>
+          <Text style={s.h2}>데이트 비용 · {won(costTotal(rec))}</Text>
+          {rec.costs.map((c) => (
+            <View key={c.id} style={[s.row, { justifyContent: 'space-between', paddingVertical: 4 }]}>
+              <Text style={{ color: C.text, flex: 1 }} numberOfLines={1}>
+                {c.category}
+                {c.label ? ` · ${c.label}` : ''} <Text style={s.sub}>({payerLabel(c.payer, names)})</Text>
+              </Text>
+              <Text style={{ color: C.text, fontWeight: '700' }}>{won(c.amount)}</Text>
+            </View>
+          ))}
+        </>
+      )}
       <Pressable style={[s.btn, { marginTop: 28 }]} onPress={onEdit}>
         <Text style={s.btnText}>수정하기</Text>
       </Pressable>
@@ -178,7 +248,13 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
     rating: initial.rating ?? 5,
     memo: initial.memo ?? '',
     photos: initial.photos ?? [],
+    pins: initial.pins,
+    pinsChecked: initial.pinsChecked,
+    pinsAuto: initial.pinsAuto,
+    costs: initial.costs ?? [],
   });
+  const [names] = useStored<Names>('names', DEFAULT_NAMES);
+  const itemYs = useRef<Record<string, number>>({});
   const set = <K extends keyof DateRecord>(k: K, v: DateRecord[K]) => setR((p) => ({ ...p, [k]: v }));
   const dateOk = daysSince(r.date) !== null;
   const form = useFormScroll();
@@ -216,20 +292,69 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
         <Text style={s.h2}>지역</Text>
         <TextInput {...form.field('region')} style={s.input} value={r.region} onChangeText={(v) => set('region', v)} placeholder="예: 부산 해운대" />
         <Text style={s.h2}>다녀온 곳</Text>
-        <TextInput {...form.field('places')} style={[s.input, { minHeight: 70 }]} multiline value={r.places} onChangeText={(v) => set('places', v)} placeholder="카페 → 산책 → 저녁" />
+        <TextInput
+          {...form.field('places')}
+          style={[s.input, { minHeight: 70 }]}
+          multiline
+          value={r.places}
+          onChangeText={(v) => setR((p) => ({ ...p, places: v, pinsChecked: false, ...(p.pinsAuto ? { pins: undefined, pinsAuto: false } : {}) }))}
+          placeholder="카페 → 산책 → 저녁"
+        />
+        {!!r.pins?.length && !r.pinsAuto && <Text style={[s.sub, { fontSize: 12, marginTop: -4 }]}>📍 데이트 지도에 {r.pins.length}곳 표시돼요</Text>}
         <Text style={s.h2}>오늘 데이트 별점</Text>
         <Stars value={r.rating} onChange={(n) => set('rating', n)} size={32} />
+        <Text style={s.h2}>데이트 비용</Text>
+        <View onLayout={(e) => form.setY('costs', e.nativeEvent.layout.y)}>
+          <CostEditor
+            items={r.costs ?? []}
+            onChange={(v) => set('costs', v)}
+            names={names}
+            onItemLayout={(id, y) => (itemYs.current[id] = y)}
+            onItemFocus={(id) => {
+              form.setY(`cost-${id}`, form.getY('costs') + (itemYs.current[id] ?? 0));
+              form.focus(`cost-${id}`);
+            }}
+            onItemBlur={(id) => form.blur(`cost-${id}`)}
+          />
+        </View>
         <Text style={s.h2}>메모</Text>
-        <TextInput {...form.field('memo')} style={[s.input, { minHeight: 100 }]} multiline value={r.memo} onChangeText={(v) => set('memo', v)} placeholder="기억하고 싶은 순간을 남겨보세요" />
+        <TextInput
+          {...form.field('memo')}
+          style={[s.input, { minHeight: 100 }]}
+          multiline
+          value={r.memo}
+          onChangeText={(v) => set('memo', v)}
+          placeholder="기억하고 싶은 순간을 남겨보세요"
+        />
         <Text style={s.h2}>사진</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {r.photos.map((p, i) => (
-            <Pressable key={i} onPress={() => set('photos', r.photos.filter((_, j) => j !== i))}>
+            <Pressable
+              key={i}
+              onPress={() =>
+                set(
+                  'photos',
+                  r.photos.filter((_, j) => j !== i),
+                )
+              }
+            >
               <Image source={{ uri: p }} style={{ width: 90, height: 90, borderRadius: 12, marginRight: 8 }} />
               <Text style={{ position: 'absolute', top: 4, right: 12, color: '#fff', fontWeight: '800', textShadowColor: '#000', textShadowRadius: 3 }}>✕</Text>
             </Pressable>
           ))}
-          <Pressable onPress={addPhotos} style={{ width: 90, height: 90, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable
+            onPress={addPhotos}
+            style={{
+              width: 90,
+              height: 90,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderStyle: 'dashed',
+              borderColor: C.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <Text style={{ color: C.primary, fontSize: 28 }}>＋</Text>
           </Pressable>
         </ScrollView>

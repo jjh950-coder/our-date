@@ -10,7 +10,30 @@ export type DateRecord = {
   rating: number;
   memo: string;
   photos: string[];
+  pins?: Pin[]; // 지도에 표시할 장소 위치
+  pinsChecked?: boolean; // 다녀온 곳 글자로 위치 찾기를 이미 해봤는지
+  pinsAuto?: boolean; // 위치를 글자로 자동으로 찾은 경우
+  costs?: CostItem[]; // 데이트 비용
 };
+
+export type Pin = { name: string; x: number; y: number; address?: string };
+
+export type Payer = 'me' | 'partner' | 'together';
+export type CostItem = { id: string; label: string; category: string; amount: number; payer: Payer };
+export const COST_CATEGORIES = ['식사', '카페', '놀거리', '교통', '숙소', '선물', '기타'];
+
+export function costTotal(r: DateRecord) {
+  return (r.costs ?? []).reduce((a, c) => a + (c.amount || 0), 0);
+}
+
+export function won(n: number) {
+  const v = Math.round(n);
+  const s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${v < 0 ? '-' : ''}${s}원`;
+}
+
+export type Names = { me: string; partner: string };
+export const DEFAULT_NAMES: Names = { me: '나', partner: '여자친구' };
 
 // 폰 안(웹에선 브라우저)에만 저장되는 간단한 상태 훅
 export function useStored<T>(key: string, initial: T) {

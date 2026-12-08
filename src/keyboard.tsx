@@ -29,21 +29,27 @@ export function useFormScroll(offset = 120) {
     return () => show.remove();
   }, []);
 
+  const setY = (k: string, y: number) => {
+    ys.current[k] = y;
+  };
+  const getY = (k: string) => ys.current[k] ?? 0;
+  const focus = (k: string) => {
+    focused.current = k;
+    // 키보드가 이미 떠 있을 때(다른 칸에서 넘어올 때)
+    setTimeout(() => scrollTo(k), 250);
+  };
+  const blur = (k: string) => {
+    if (focused.current === k) focused.current = null;
+  };
+
+  // 스크롤 내용에 바로 들어 있는 입력칸용
   const field = (k: string) => ({
-    onLayout: (e: LayoutChangeEvent) => {
-      ys.current[k] = e.nativeEvent.layout.y;
-    },
-    onFocus: () => {
-      focused.current = k;
-      // 키보드가 이미 떠 있을 때(다른 칸에서 넘어올 때)
-      setTimeout(() => scrollTo(k), 250);
-    },
-    onBlur: () => {
-      if (focused.current === k) focused.current = null;
-    },
+    onLayout: (e: LayoutChangeEvent) => setY(k, e.nativeEvent.layout.y),
+    onFocus: () => focus(k),
+    onBlur: () => blur(k),
   });
 
-  return { ref, field };
+  return { ref, field, setY, getY, focus, blur };
 }
 
 export function useKeyboardVisible() {
