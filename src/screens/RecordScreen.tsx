@@ -6,6 +6,9 @@ import { Stars } from '../Chip';
 import { costTotal, DateRecord, daysSince, DEFAULT_NAMES, Names, today, useStored, won } from '../storage';
 import { CostEditor, payerLabel } from './CostEditor';
 import { CostView } from './CostView';
+import { StatsView } from './StatsView';
+import { BackupModal } from './BackupModal';
+import { keepPhoto } from '../backup';
 import { C, s } from '../theme';
 
 export type Draft = Partial<DateRecord>;
@@ -16,7 +19,8 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
   const [editing, setEditing] = useState<Draft | null>(null);
   const [viewing, setViewing] = useState<DateRecord | null>(null);
   const [annivEdit, setAnnivEdit] = useState(false);
-  const [view, setView] = useState<'list' | 'cost'>('list');
+  const [view, setView] = useState<'list' | 'cost' | 'stats'>('list');
+  const [backup, setBackup] = useState(false);
 
   useEffect(() => {
     if (draft) {
@@ -50,6 +54,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
           [
             ['list', '📔 기록'],
             ['cost', '💸 정산'],
+            ['stats', '📊 통계'],
           ] as const
         ).map(([k, label]) => (
           <Pressable
@@ -62,6 +67,16 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
         ))}
       </View>
       {view === 'cost' && <CostView records={records} onOpen={setViewing} />}
+      {view === 'stats' && <StatsView records={records} anniv={anniv} onBackup={() => setBackup(true)} />}
+      {backup && (
+        <BackupModal
+          onClose={() => setBackup(false)}
+          onRestored={(r) => {
+            setRecords(r.records);
+            setAnniv(r.anniv);
+          }}
+        />
+      )}
       {view === 'list' && (
         <FlatList
           contentContainerStyle={s.pad}
@@ -91,7 +106,10 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
                   }}
                 />
               )}
-              <View style={{ height: 8 }} />
+              <Pressable onPress={() => setBackup(true)} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
+                <Text style={{ color: C.sub, fontSize: 12 }}>💾 백업 · 복원</Text>
+              </Pressable>
+              <View style={{ height: 4 }} />
             </View>
           }
           ListEmptyComponent={
@@ -281,7 +299,9 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
       base64: Platform.OS === 'web',
     });
     if (res.canceled) return;
-    const uris = res.assets.map((a) => (Platform.OS === 'web' && a.base64 ? `data:${a.mimeType ?? 'image/jpeg'};base64,${a.base64}` : a.uri));
+    const uris = await Promise.all(
+      res.assets.map((a) => (Platform.OS === 'web' && a.base64 ? `data:${a.mimeType ?? 'image/jpeg'};base64,${a.base64}` : keepPhoto(a.uri))),
+    );
     set('photos', [...r.photos, ...uris].slice(0, 10));
   };
 

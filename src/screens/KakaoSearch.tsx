@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Chip } from '../Chip';
 import { Area, AreaPicker } from '../AreaPicker';
-import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, searchPlaces, shortCategory } from '../kakao';
+import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, regionName, searchPlaces, shortCategory } from '../kakao';
+import { getMyCoord } from '../location';
 import { useStored } from '../storage';
 import { EMPTY_NAVER, formatCount, hasNaver, NaverError, NaverKeys, openNaver, reviewCounts } from '../naver';
 import { KeySettings } from './KeySettings';
 import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
-export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void }) {
-  const [savedKey, setSavedKey] = useStored<string>('kakaoKey', '');
+/** 다른 화면(음식 월드컵 등)에서 검색어를 넘겨 바로 찾을 때 */
+export type SearchPreset = { q: string; nearMe: boolean; n: number };
+
+export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) => void; preset?: SearchPreset | null }) {
+  const [savedKey, setSavedKey, keyLoaded] = useStored<string>('kakaoKey', '');
   const key = savedKey || ENV_KEY;
   const [keyEdit, setKeyEdit] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
@@ -28,18 +32,18 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
   const [sortMode, setSortMode] = useState<'review' | 'accuracy'>('review');
   const [naverWarn, setNaverWarn] = useState('');
 
-  const run = async (nextPage = 1, a: Area | null = area) => {
+  const run = async (nextPage = 1, a: Area | null = area, qText: string = q, cat: CategoryName = category) => {
     const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시' };
-    const kw = q.trim() || DEFAULT_KW[category];
+    const kw = qText.trim() || DEFAULT_KW[cat];
     const query = a?.near ? kw : `${a?.query ?? ''} ${kw}`.trim();
-    if (!a && !q.trim()) {
+    if (!a && !qText.trim()) {
       setError('지역을 입력하거나 검색어를 넣어 주세요.');
       return;
     }
     setLoading(true);
     setError('');
     try {
-      const r = await searchPlaces(key, query, category, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
+      const r = await searchPlaces(key, query, cat, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
       setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
       if (hasNaver(naver)) {
         setNaverWarn('');
@@ -56,6 +60,37 @@ export function KakaoSearch({ onRecord }: { onRecord: (p: KakaoPlace) => void })
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!preset || !keyLoaded) return;
+    setQ(preset.q);
+    setCategory('음식점');
+    setError('');
+    if (!preset.nearMe || !key) {
+      setResults([]);
+      setSearched(false);
+      if (area) run(1, area, preset.q, '음식점');
+      else setError(`어디서 ${preset.q} 먹을까요? 위에서 지역을 골라 주세요 👆`);
+      return;
+    }
+    (async () => {
+      setLoading(true);
+      try {
+        const near = await getMyCoord();
+        let label = '내 주변';
+        try {
+          const n = await regionName(key, near);
+          if (n) label = n;
+        } catch {}
+        const a = { label: `📍 ${label}`, query: '', near };
+        setArea(a);
+        await run(1, a, preset.q, '음식점');
+      } catch (e) {
+        setError(e instanceof Error ? e.message : '위치를 가져오지 못했어요.');
+        setLoading(false);
+      }
+    })();
+  }, [preset?.n, keyLoaded]);
 
   const isFav = (p: KakaoPlace) => wish.has(p.id);
   const toggleFav = (p: KakaoPlace) => wish.toggle(wishFromPlace(p));

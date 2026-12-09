@@ -4,7 +4,8 @@ import { Chip } from '../Chip';
 import { FOODS, REGIONS, RESTAURANTS } from '../data';
 import { C, s } from '../theme';
 import { KakaoPlace } from '../kakao';
-import { KakaoSearch } from './KakaoSearch';
+import { KakaoSearch, SearchPreset } from './KakaoSearch';
+import { FoodWorldCup } from './FoodWorldCup';
 import { useWishlist } from '../wishlist';
 
 function SampleFood() {
@@ -82,17 +83,30 @@ function SampleFood() {
 }
 
 export function FoodScreen({ onRecord }: { onRecord: (p: KakaoPlace) => void }) {
-  const [mode, setMode] = useState<'search' | 'sample'>('search');
+  const [mode, setMode] = useState<'search' | 'sample' | 'cup'>('search');
+  const [preset, setPreset] = useState<SearchPreset | null>(null);
   return (
     <View style={s.screen}>
       <View style={{ flexDirection: 'row', marginHorizontal: 20, marginTop: 4, backgroundColor: C.primarySoft, borderRadius: 12, padding: 4 }}>
-        {([['search', '카카오맵 검색'], ['sample', '추천 맛집']] as const).map(([k, label]) => (
-          <Pressable key={k} onPress={() => setMode(k)} style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: mode === k ? '#fff' : 'transparent' }}>
+        {([['search', '카카오맵 검색'], ['cup', '🏆 월드컵'], ['sample', '추천 맛집']] as const).map(([k, label]) => (
+          <Pressable key={k} onPress={() => {
+            setMode(k);
+            setPreset(null);
+          }} style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: mode === k ? '#fff' : 'transparent' }}>
             <Text style={{ fontWeight: '700', color: mode === k ? C.primary : C.sub }}>{label}</Text>
           </Pressable>
         ))}
       </View>
-      {mode === 'search' ? <KakaoSearch onRecord={onRecord} /> : <SampleFood />}
+      {mode === 'search' && <KakaoSearch onRecord={onRecord} preset={preset} />}
+      {mode === 'cup' && (
+        <FoodWorldCup
+          onSearch={(m, nearMe) => {
+            setPreset({ q: m.q, nearMe, n: Date.now() });
+            setMode('search');
+          }}
+        />
+      )}
+      {mode === 'sample' && <SampleFood />}
     </View>
   );
 }
