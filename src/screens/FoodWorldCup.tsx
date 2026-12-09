@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Chip } from '../Chip';
 import { C, s } from '../theme';
+import { PLAY_RAW } from '../playItems';
 
 export type Menu = { name: string; emoji: string; q: string; desc: string; group: string };
 
@@ -126,9 +127,46 @@ const RAW: Record<string, [string, string, string, string][]> = {
 
 const GROUP_LABEL: Record<string, string> = { 치킨피자: '치킨·피자·버거', 샤브전골: '샤브·전골' };
 
-export const MENUS: Menu[] = Object.entries(RAW).flatMap(([group, list]) => list.map(([name, emoji, q, desc]) => ({ name, emoji, q, desc, group })));
+const build = (raw: typeof RAW): Menu[] => Object.entries(raw).flatMap(([group, list]) => list.map(([name, emoji, q, desc]) => ({ name, emoji, q, desc, group })));
+export const MENUS: Menu[] = build(RAW);
+export const PLAYS: Menu[] = build(PLAY_RAW);
 
-const GROUPS = Object.keys(RAW);
+export type CupKind = 'food' | 'play';
+type Pool = {
+  items: Menu[];
+  groups: string[];
+  title: string;
+  intro: string;
+  ask: string;
+  result: string;
+  unit: string;
+  near: (n: string) => string;
+  region: (n: string) => string;
+};
+const POOLS: Record<CupKind, Pool> = {
+  food: {
+    items: MENUS,
+    groups: Object.keys(RAW),
+    title: '음식 월드컵 🏆',
+    intro: '뭐 먹을지 못 정할 때! 둘 중 하나씩 고르다 보면 오늘의 메뉴가 정해져요. 우승 메뉴로 근처 맛집도 바로 찾아 드려요.',
+    ask: '둘 중 더 먹고 싶은 걸 골라요!',
+    result: '🏆 오늘의 메뉴는',
+    unit: '메뉴',
+    near: (n) => `📍 내 주변 ${n} 맛집 찾기`,
+    region: (n) => `🔎 지역 골라서 ${n} 맛집 찾기`,
+  },
+  play: {
+    items: PLAYS,
+    groups: Object.keys(PLAY_RAW),
+    title: '데이트 월드컵 💕',
+    intro: '오늘 뭐 하고 놀지 못 정할 때! 둘 중 하나씩 고르다 보면 오늘의 데이트가 정해져요. 우승한 데이트를 할 수 있는 곳도 바로 찾아 드려요.',
+    ask: '둘 중 더 하고 싶은 걸 골라요!',
+    result: '🏆 오늘의 데이트는',
+    unit: '데이트',
+    near: (n) => `📍 내 주변 ${n} 찾기`,
+    region: (n) => `🔎 지역 골라서 ${n} 찾기`,
+  },
+};
 
 function shuffle<T>(a: T[]) {
   const b = [...a];
@@ -144,7 +182,10 @@ const roundName = (n: number) => (n === 2 ? '결승' : n === 4 ? '준결승' : `
 type Size = 8 | 16 | 32 | 64;
 const SIZES: Size[] = [64, 32, 16, 8];
 
-export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean) => void }) {
+export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean, kind: CupKind) => void }) {
+  const [kind, setKind] = useState<CupKind>('food');
+  const pool = POOLS[kind];
+  const MENUS = pool.items;
   const [size, setSize] = useState<Size>(64);
   const [showAll, setShowAll] = useState(false);
   const [round, setRound] = useState<Menu[] | null>(null); // 이번 라운드 참가자
@@ -182,18 +223,18 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
     const final = path[path.length - 1];
     return (
       <ScrollView contentContainerStyle={[s.pad, { alignItems: 'stretch' }]}>
-        <Text style={[s.h1, { textAlign: 'center', marginTop: 10 }]}>🏆 오늘의 메뉴는</Text>
+        <Text style={[s.h1, { textAlign: 'center', marginTop: 10 }]}>{pool.result}</Text>
         <View style={[s.card, { alignItems: 'center', paddingVertical: 28, marginTop: 14, backgroundColor: C.primarySoft, borderColor: C.primarySoft }]}>
           <Text style={{ fontSize: 72 }}>{champ.emoji}</Text>
           <Text style={{ fontSize: 30, fontWeight: '900', color: C.primary, marginTop: 6 }}>{champ.name}</Text>
           <Text style={[s.sub, { marginTop: 6 }]}>🎉 {champ.desc}</Text>
           {final && <Text style={[s.sub, { marginTop: 10, fontSize: 12 }]}>결승에서 {final.lose.emoji} {final.lose.name}을(를) 이겼어요</Text>}
         </View>
-        <Pressable style={[s.btn, { marginTop: 8 }]} onPress={() => onSearch(champ, true)}>
-          <Text style={s.btnText}>📍 내 주변 {champ.name} 맛집 찾기</Text>
+        <Pressable style={[s.btn, { marginTop: 8 }]} onPress={() => onSearch(champ, true, kind)}>
+          <Text style={s.btnText}>{pool.near(champ.name)}</Text>
         </Pressable>
-        <Pressable style={[s.btnGhost, { marginTop: 8 }]} onPress={() => onSearch(champ, false)}>
-          <Text style={s.btnGhostText}>🔎 지역 골라서 {champ.name} 맛집 찾기</Text>
+        <Pressable style={[s.btnGhost, { marginTop: 8 }]} onPress={() => onSearch(champ, false, kind)}>
+          <Text style={s.btnGhostText}>{pool.region(champ.name)}</Text>
         </Pressable>
         <Pressable style={{ marginTop: 16, alignItems: 'center' }} onPress={start}>
           <Text style={{ color: C.primary, fontWeight: '700' }}>↻ 한 판 더</Text>
@@ -222,7 +263,7 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
         <View style={{ height: 6, backgroundColor: '#F1F1F4', borderRadius: 3, marginTop: 10 }}>
           <View style={{ width: `${(idx / total) * 100}%`, height: 6, backgroundColor: C.primary, borderRadius: 3 }} />
         </View>
-        <Text style={[s.sub, { textAlign: 'center', marginTop: 14 }]}>둘 중 더 먹고 싶은 걸 골라요!</Text>
+        <Text style={[s.sub, { textAlign: 'center', marginTop: 14 }]}>{pool.ask}</Text>
         <MenuCard m={a} onPress={() => pick(a, b)} />
         <Text style={{ textAlign: 'center', fontSize: 22, fontWeight: '900', color: C.primary, marginVertical: 4 }}>VS</Text>
         <MenuCard m={b} onPress={() => pick(b, a)} />
@@ -232,8 +273,27 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
 
   return (
     <ScrollView contentContainerStyle={s.pad}>
-      <Text style={s.h1}>음식 월드컵 🏆</Text>
-      <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>뭐 먹을지 못 정할 때! 둘 중 하나씩 고르다 보면 오늘의 메뉴가 정해져요. 우승 메뉴로 근처 맛집도 바로 찾아 드려요.</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+        {(
+          [
+            ['food', '🍽️ 음식'],
+            ['play', '💕 데이트'],
+          ] as const
+        ).map(([k, label]) => (
+          <Pressable
+            key={k}
+            onPress={() => {
+              setKind(k);
+              setShowAll(false);
+            }}
+            style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', borderWidth: 2, borderColor: kind === k ? C.primary : '#F0E6E9', backgroundColor: kind === k ? C.primarySoft : C.card }}
+          >
+            <Text style={{ fontWeight: '800', fontSize: 16, color: kind === k ? C.primary : C.sub }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.h1}>{pool.title}</Text>
+      <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>{pool.intro}</Text>
       <Text style={s.h2}>몇 강으로 할까요?</Text>
       <View style={s.wrap}>
         {SIZES.filter((n) => n <= MENUS.length).map((n) => (
@@ -241,19 +301,19 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
         ))}
       </View>
       <Text style={[s.sub, { marginTop: 10 }]}>
-        {size}강은 {size - 1}번 고르면 끝나요 · 메뉴 {MENUS.length}가지 중 {size}개를 무작위로 뽑아요
+        {size}강은 {size - 1}번 고르면 끝나요 · {pool.unit} {MENUS.length}가지 중 {size}개를 무작위로 뽑아요
       </Text>
       <Pressable style={[s.btn, { marginTop: 12 }]} onPress={start}>
         <Text style={s.btnText}>{size}강 시작하기</Text>
       </Pressable>
       <Pressable onPress={() => setShowAll(!showAll)} style={{ marginTop: 18 }}>
         <Text style={{ color: C.primary, fontWeight: '700' }}>
-          {showAll ? '▲' : '▼'} 전체 메뉴 {MENUS.length}가지 보기
+          {showAll ? '▲' : '▼'} 전체 {pool.unit} {MENUS.length}가지 보기
         </Text>
       </Pressable>
       {showAll && (
         <View style={[s.card, { marginTop: 10 }]}>
-          {GROUPS.map((g) => (
+          {pool.groups.map((g) => (
             <View key={g} style={{ marginBottom: 8 }}>
               <Text style={{ fontWeight: '700', color: C.text, marginBottom: 2 }}>{GROUP_LABEL[g] ?? g}</Text>
               <View style={s.wrap}>

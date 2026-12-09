@@ -11,7 +11,7 @@ import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
 /** 다른 화면(음식 월드컵 등)에서 검색어를 넘겨 바로 찾을 때 */
-export type SearchPreset = { q: string; nearMe: boolean; n: number };
+export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: CategoryName };
 
 export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) => void; preset?: SearchPreset | null }) {
   const [savedKey, setSavedKey, keyLoaded] = useStored<string>('kakaoKey', '');
@@ -63,14 +63,15 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
 
   useEffect(() => {
     if (!preset || !keyLoaded) return;
+    const cat: CategoryName = preset.cat ?? '음식점';
     setQ(preset.q);
-    setCategory('음식점');
+    setCategory(cat);
     setError('');
     if (!preset.nearMe || !key) {
       setResults([]);
       setSearched(false);
-      if (area) run(1, area, preset.q, '음식점');
-      else setError(`어디서 ${preset.q} 먹을까요? 위에서 지역을 골라 주세요 👆`);
+      if (area) run(1, area, preset.q, cat);
+      else setError(`어디서 ${preset.q} 찾을까요? 위에서 지역을 골라 주세요 👆`);
       return;
     }
     (async () => {
@@ -84,7 +85,7 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
         } catch {}
         const a = { label: `📍 ${label}`, query: '', near };
         setArea(a);
-        await run(1, a, preset.q, '음식점');
+        await run(1, a, preset.q, cat);
       } catch (e) {
         setError(e instanceof Error ? e.message : '위치를 가져오지 못했어요.');
         setLoading(false);

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, Text, View } from 'react-native';
 import { CourseScreen } from './src/screens/CourseScreen';
 import { FoodScreen } from './src/screens/FoodScreen';
+import { WorldCupScreen } from './src/screens/WorldCupScreen';
 import { Draft, RecordScreen } from './src/screens/RecordScreen';
 import { C } from './src/theme';
 import { today } from './src/storage';
@@ -13,10 +14,11 @@ import { WishItem } from './src/wishlist';
 import { useSharedText } from './src/incomingShare';
 import { KeyboardSafe, useKeyboardVisible } from './src/keyboard';
 
-type Tab = 'course' | 'food' | 'wish' | 'record';
+type Tab = 'course' | 'food' | 'cup' | 'wish' | 'record';
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'course', label: '코스 추천', icon: '🗺️' },
   { key: 'food', label: '맛집', icon: '🍽️' },
+  { key: 'cup', label: '월드컵', icon: '🏆' },
   { key: 'wish', label: '가고 싶은 곳', icon: '💝' },
   { key: 'record', label: '기록', icon: '📔' },
 ];
@@ -60,6 +62,7 @@ export default function App() {
         <View style={{ flex: 1, paddingTop: 24 }}>
           {tab === 'course' && <CourseScreen onSave={saveCourse} onNeedKey={() => setTab('food')} startArea={startArea} />}
           {tab === 'food' && <FoodScreen onRecord={recordPlace} />}
+          {tab === 'cup' && <WorldCupScreen onRecord={recordPlace} />}
           {tab === 'wish' && (
             <WishScreen onFind={() => setTab('food')} onCourse={courseFrom} onVisited={recordWish} sharedText={shared.text} onSharedDone={shared.consume} />
           )}
@@ -77,7 +80,7 @@ export default function App() {
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 8 }}
               >
                 <Text style={{ fontSize: 22, opacity: tab === t.key ? 1 : 0.45 }}>{t.icon}</Text>
-                <Text style={{ fontSize: 12, marginTop: 2, color: tab === t.key ? C.primary : C.sub, fontWeight: tab === t.key ? '700' : '500' }}>
+                <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 2, color: tab === t.key ? C.primary : C.sub, fontWeight: tab === t.key ? '700' : '500' }}>
                   {t.label}
                 </Text>
               </Pressable>
