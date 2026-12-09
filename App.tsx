@@ -33,18 +33,18 @@ export default function App() {
     if (shared.text) setTab('wish');
   }, [shared.text]);
 
-  const saveCourse = (label: string, places: string[]) => {
-    setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → ') });
+  const saveCourse = (label: string, places: string[], spots?: KakaoPlace[]) => {
+    setDraft({ date: today(), region: label, title: `${label} 데이트`, places: places.join(' → '), spots });
     setTab('record');
   };
 
   const recordPlace = (p: KakaoPlace) => {
-    setDraft({ date: today(), title: p.place_name, places: `${p.place_name} (${p.road_address_name || p.address_name})` });
+    setDraft({ date: today(), title: p.place_name, places: `${p.place_name} (${p.road_address_name || p.address_name})`, spots: [p] });
     setTab('record');
   };
 
   const recordWish = (w: WishItem) => {
-    setDraft({ date: today(), title: w.name, places: w.address ? `${w.name} (${w.address})` : w.name, memo: w.memo });
+    setDraft({ date: today(), title: w.name, places: w.address ? `${w.name} (${w.address})` : w.name, memo: w.memo, spots: w.place ? [w.place] : undefined });
     setTab('record');
   };
 

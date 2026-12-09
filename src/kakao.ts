@@ -83,6 +83,15 @@ export function distanceM(a: Coord, b: Coord) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// 직선거리로 어림잡은 이동 시간 (실제 길은 조금 더 돌아가니 1.3~1.4배)
+export function walkMinutes(m: number) {
+  return Math.max(1, Math.round((m * 1.3) / 75)); // 시속 4.5km
+}
+export function driveMinutes(m: number) {
+  const speed = m < 3000 ? 250 : 400; // 시내 짧은 거리 시속 15km, 그 외 24km
+  return Math.max(3, Math.round((m * 1.4) / speed) + 3); // 주차·신호 3분
+}
+
 export function formatDist(m: number) {
   return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
 }

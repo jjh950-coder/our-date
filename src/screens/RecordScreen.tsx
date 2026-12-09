@@ -33,6 +33,11 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
     setEditing(null);
     setViewing(null);
   };
+  const toggleAgain = (r: DateRecord) => {
+    const next = { ...r, again: !r.again };
+    setRecords((list) => list.map((x) => (x.id === r.id ? next : x)));
+    setViewing(next);
+  };
   const remove = (id: string) => {
     setRecords((list) => list.filter((x) => x.id !== id));
     setViewing(null);
@@ -121,6 +126,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
                 </Text>
                 <View style={[s.row, { gap: 8 }]}>
                   <Stars value={item.rating} size={14} />
+                  {item.again && <Text style={{ fontSize: 12 }}>💗</Text>}
                   {costTotal(item) > 0 && <Text style={[s.sub, { fontSize: 12 }]}>💸 {won(costTotal(item))}</Text>}
                 </View>
               </View>
@@ -154,7 +160,7 @@ export function RecordScreen({ draft, clearDraft }: { draft: Draft | null; clear
       }
 
       <Modal visible={!!viewing} animationType="slide" onRequestClose={() => setViewing(null)}>
-        {viewing && <Detail rec={viewing} onClose={() => setViewing(null)} onEdit={() => setEditing(viewing)} onDelete={() => remove(viewing.id)} />}
+        {viewing && <Detail rec={viewing} onClose={() => setViewing(null)} onEdit={() => setEditing(viewing)} onDelete={() => remove(viewing.id)} onAgain={() => toggleAgain(viewing)} />}
       </Modal>
       <Modal visible={!!editing} animationType="slide" onRequestClose={() => setEditing(null)}>
         {editing && <Editor initial={editing} onCancel={() => setEditing(null)} onSave={save} />}
@@ -178,7 +184,7 @@ function AnnivEditor({ initial, onDone }: { initial: string; onDone: (v: string)
   );
 }
 
-function Detail({ rec, onClose, onEdit, onDelete }: { rec: DateRecord; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+function Detail({ rec, onClose, onEdit, onDelete, onAgain }: { rec: DateRecord; onClose: () => void; onEdit: () => void; onDelete: () => void; onAgain: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [names] = useStored<Names>('names', DEFAULT_NAMES);
   return (
@@ -191,6 +197,17 @@ function Detail({ rec, onClose, onEdit, onDelete }: { rec: DateRecord; onClose: 
         {rec.region ? ` · ${rec.region}` : ''}
       </Text>
       <Text style={[s.h1, { marginTop: 4 }]}>{rec.title || '데이트'}</Text>
+      <Pressable
+        onPress={onAgain}
+        style={{ alignSelf: 'flex-start', marginVertical: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: C.primary, backgroundColor: rec.again ? C.primary : C.card }}
+      >
+        <Text style={{ color: rec.again ? '#fff' : C.primary, fontWeight: '700' }}>{rec.again ? '💗 다시 가고 싶어요' : '🤍 다시 가고 싶어요'}</Text>
+      </Pressable>
+      {rec.again && (
+        <Text style={[s.sub, { fontSize: 12, marginBottom: 6 }]}>
+          {rec.spots?.length ? `다음 코스 추천 때 ${rec.spots.map((p) => p.place_name).join(', ')}와 비슷하거나 가까운 곳을 먼저 골라요` : '이 기록엔 카카오 장소 정보가 없어서 코스 추천엔 반영이 안 돼요 (코스·찜·검색으로 기록한 곳만 반영돼요)'}
+        </Text>
+      )}
       <Stars value={rec.rating} />
       {rec.photos.length > 0 && (
         <ScrollView horizontal style={{ marginTop: 16 }} showsHorizontalScrollIndicator={false}>
@@ -246,6 +263,8 @@ function Editor({ initial, onCancel, onSave }: { initial: Draft; onCancel: () =>
     memo: initial.memo ?? '',
     photos: initial.photos ?? [],
     costs: initial.costs ?? [],
+    again: initial.again,
+    spots: initial.spots,
   });
   const [names] = useStored<Names>('names', DEFAULT_NAMES);
   const itemYs = useRef<Record<string, number>>({});

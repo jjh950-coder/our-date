@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { KakaoPlace } from './kakao';
 import { useCallback, useEffect, useState } from 'react';
 
 export type DateRecord = {
@@ -11,6 +12,8 @@ export type DateRecord = {
   memo: string;
   photos: string[];
   costs?: CostItem[]; // 데이트 비용
+  again?: boolean; // 💗 다시 가고 싶은 데이트
+  spots?: KakaoPlace[]; // 카카오에서 고른 장소 (코스·찜·검색으로 기록했을 때)
 };
 
 export type Payer = 'me' | 'partner' | 'together';

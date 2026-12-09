@@ -1,6 +1,6 @@
 import { Area } from './AreaPicker';
 import { Mood, Step, STEPS } from './data';
-import { CategoryName, Coord, KakaoPlace, placeCoord, searchPlaces } from './kakao';
+import { CategoryName, Coord, distanceM, KakaoPlace, placeCoord, searchPlaces } from './kakao';
 import { hasNaver, NaverError, NaverKeys, reviewCounts } from './naver';
 
 type MoodKey = Mood | 'any';
@@ -52,16 +52,54 @@ const PLAN: Record<Step, { category: CategoryName | ''; fallback: string; kw: Re
   },
 };
 
-export type CourseStop = { step: Step; keyword: string; place: KakaoPlace; reviews?: number };
+export type Tier = 'normal' | 'cheap';
 
-export type CourseOpts = { naver?: NaverKeys; onWarn?: (msg: string) => void };
+export type CourseStop = { step: Step; keyword: string; place: KakaoPlace; reviews?: number; again?: string; tier?: Tier };
+
+export type CourseOpts = {
+  naver?: NaverKeys;
+  onWarn?: (msg: string) => void;
+  again?: KakaoPlace[]; // 다시 가고 싶다고 표시한 곳들
+  tiers?: Partial<Record<Step, Tier>>; // 예산 때문에 싼 곳으로 바꿀 단계
+  steps?: Step[]; // 예산 때문에 뺀 단계가 있으면
+};
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const norm = (s: string) => s.replace(/\s/g, '');
+const lastCat = (c: string) => c.split('>').pop()?.trim() ?? '';
+const STEP_GROUP: Partial<Record<Step, string>> = { 카페: 'CE7', 식사: 'FD6' };
+
+// 다시 가고 싶은 곳과 얼마나 닮았나 (점수, 이유)
+export function againScore(p: KakaoPlace, again: KakaoPlace[] = []): { score: number; reason?: string } {
+  let best = { score: 0, reason: undefined as string | undefined };
+  for (const a of again) {
+    let score = 0;
+    let reason: string | undefined;
+    const d = distanceM(placeCoord(p), placeCoord(a));
+    const sameCat = lastCat(p.category_name) && lastCat(p.category_name) === lastCat(a.category_name);
+    if (p.id === a.id || norm(p.place_name) === norm(a.place_name)) {
+      score = 3;
+      reason = '💗 다시 가고 싶다고 한 곳';
+    } else if (sameCat && d < 3000) {
+      score = 2;
+      reason = `💗 다시 가고 싶은 "${a.place_name}"과 비슷한 곳`;
+    } else if (d < 1500) {
+      score = 1;
+      reason = `💗 다시 가고 싶은 "${a.place_name}" 근처`;
+    } else if (sameCat) {
+      score = 1;
+      reason = `💗 다시 가고 싶은 "${a.place_name}"과 같은 종류`;
+    }
+    if (score > best.score) best = { score, reason };
+  }
+  return best;
+}
 
 // 한 단계 장소 찾기: 앞 장소 근처(걸어갈 거리) → 안 되면 지역 전체 → 기본 키워드
 export async function findStop(key: string, area: Area, mood: Mood | null, step: Step, prev: Coord | undefined, usedIds: string[], opts: CourseOpts = {}): Promise<CourseStop | null> {
   const plan = PLAN[step];
-  const keyword = pick(plan.kw[mood ?? 'any']);
+  const tier: Tier = opts.tiers?.[step] ?? 'normal';
+  const keyword = pick(plan.kw[tier === 'cheap' ? '저예산' : (mood ?? 'any')]);
   const tries: { query: string; near?: Coord; radius?: number }[] = [];
   const areaQ = (kw: string) => (area.query ? `${area.query} ${kw}` : kw);
   if (prev) tries.push({ query: keyword, near: prev, radius: 1500 });
@@ -71,23 +109,35 @@ export async function findStop(key: string, area: Area, mood: Mood | null, step:
   if (area.near) tries.push({ query: plan.fallback, near: area.near, radius: 5000 });
   else tries.push({ query: areaQ(plan.fallback) });
 
+  // 근처에 있는 "다시 가고 싶은 곳"(같은 종류)도 후보에 넣기
+  const group = STEP_GROUP[step];
+  const againNear = (opts.again ?? []).filter(
+    (a) => group && a.category_group_code === group && !usedIds.includes(a.id) && (!prev || distanceM(prev, placeCoord(a)) < 1500),
+  );
+
   for (const t of tries) {
     const r = await searchPlaces(key, t.query, plan.category, { near: t.near, radius: t.radius, size: 15 });
     const fresh = r.places.filter((p) => !usedIds.includes(p.id));
-    if (!fresh.length) continue;
-    const top = fresh.slice(0, 8);
-    // 네이버 키가 있으면: 블로그 리뷰가 많은 상위 3곳 중에서 고르기
+    if (!fresh.length && !againNear.length) continue;
+    const top = [...againNear, ...fresh.filter((p) => !againNear.some((a) => a.id === p.id)).slice(0, 8)];
+
+    let counts: Record<string, number> = {};
+    // 네이버 키가 있으면 블로그 리뷰 수도 참고
     if (hasNaver(opts.naver)) {
       try {
-        const counts = await reviewCounts(opts.naver!, top);
-        const ranked = [...top].sort((a, b) => (counts[b.id] ?? -1) - (counts[a.id] ?? -1));
-        const chosen = pick(ranked.slice(0, 3));
-        return { step, keyword, place: chosen, reviews: counts[chosen.id] };
+        counts = await reviewCounts(opts.naver!, top);
       } catch (e) {
         opts.onWarn?.(e instanceof NaverError ? e.message : '리뷰 수를 못 가져와서 그냥 골랐어요.');
       }
     }
-    return { step, keyword, place: pick(top) };
+    const scored = top.map((p) => ({ p, ...againScore(p, opts.again) }));
+    const bestAgain = Math.max(0, ...scored.map((x) => x.score));
+    let pool = scored;
+    if (bestAgain > 0) pool = scored.filter((x) => x.score === bestAgain);
+    pool = [...pool].sort((a, b) => (counts[b.p.id] ?? -1) - (counts[a.p.id] ?? -1));
+    const useTop = bestAgain > 0 || Object.keys(counts).length > 0;
+    const chosen = pick(useTop ? pool.slice(0, 3) : pool);
+    return { step, keyword, place: chosen.p, reviews: counts[chosen.p.id], again: chosen.reason, tier };
   }
   return null;
 }
@@ -95,7 +145,7 @@ export async function findStop(key: string, area: Area, mood: Mood | null, step:
 export async function buildCourse(key: string, area: Area, mood: Mood | null, opts: CourseOpts = {}): Promise<CourseStop[]> {
   const stops: CourseStop[] = [];
   let prev = area.near;
-  for (const step of STEPS) {
+  for (const step of opts.steps ?? STEPS) {
     const stop = await findStop(key, area, mood, step, prev, stops.map((s) => s.place.id), opts);
     if (stop) {
       stops.push(stop);

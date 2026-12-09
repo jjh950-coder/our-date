@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Area, AreaPicker } from '../AreaPicker';
 import { Chip } from '../Chip';
 import { makeCourse, Mood, MOODS, REGIONS, Step } from '../data';
-import { distanceM, ENV_KEY, formatDist, KakaoError, openDirections, openKakaoSearch, openPlace, placeCoord, shortCategory } from '../kakao';
-import { buildCourse, CourseStop, findStop } from '../realCourse';
-import { useStored } from '../storage';
+import { distanceM, driveMinutes, walkMinutes, KakaoPlace, ENV_KEY, formatDist, KakaoError, openDirections, openKakaoSearch, openPlace, placeCoord, shortCategory } from '../kakao';
+import { buildCourse, CourseOpts, CourseStop, findStop } from '../realCourse';
+import { DateRecord, useStored } from '../storage';
+import { BudgetPlan, planBudget } from '../budget';
 import { EMPTY_NAVER, formatCount, hasNaver, NaverKeys, openNaver } from '../naver';
 import { KeySettings } from './KeySettings';
 import { useWishlist, wishFromPlace } from '../wishlist';
@@ -13,7 +14,7 @@ import { C, s } from '../theme';
 
 const STEP_ICON: Record<Step, string> = { 카페: '☕', 놀거리: '🎡', 식사: '🍽️', 밤: '🌙' };
 
-type SaveFn = (label: string, places: string[]) => void;
+type SaveFn = (label: string, places: string[], spots?: KakaoPlace[]) => void;
 
 export function CourseScreen({ onSave, onNeedKey, startArea }: { onSave: SaveFn; onNeedKey: () => void; startArea?: Area | null }) {
   const [savedKey, setSavedKey, loaded] = useStored<string>('kakaoKey', '');
@@ -58,7 +59,12 @@ function MoodChips({ mood, setMood }: { mood: Mood | null; setMood: (m: Mood | n
 // 카카오 장소 검색으로 전국 어디서나 실제 코스 만들기
 function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: string; naver: NaverKeys; onSave: SaveFn; startArea: Area | null; onSettings: () => void }) {
   const [warn, setWarn] = useState('');
-  const opts = { naver, onWarn: setWarn };
+  const [records] = useStored<DateRecord[]>('records', []);
+  const again = useMemo(() => records.filter((r) => r.again).flatMap((r) => r.spots ?? []), [records]);
+  const [budget, setBudget] = useState<number | null>(null);
+  const [budgetText, setBudgetText] = useState('');
+  const [plan, setPlan] = useState<BudgetPlan | null>(null);
+  const opts: CourseOpts = { naver, onWarn: setWarn, again, tiers: plan?.tiers, steps: plan?.steps };
   const [area, setArea] = useState<Area | null>(startArea);
   const wish = useWishlist();
   const [mood, setMood] = useState<Mood | null>(null);
@@ -79,7 +85,9 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
     setError('');
     try {
       setWarn('');
-      const c = await buildCourse(apiKey, a, m, opts);
+      const p = budget ? planBudget(budget, records, m) : null;
+      setPlan(p);
+      const c = await buildCourse(apiKey, a, m, { ...opts, tiers: p?.tiers, steps: p?.steps });
       setStops(c);
       setCourseArea(a);
       if (!c.length) setError(`"${a.label}"에서 장소를 찾지 못했어요. 지역 이름을 바꿔 보세요.`);
@@ -126,6 +134,25 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
       <Text style={s.h2}>분위기</Text>
       <MoodChips mood={mood} setMood={(m) => { setMood(m); if (stops.length) make(courseArea, m); }} />
 
+      <Text style={s.h2}>예산 (두 사람)</Text>
+      <View style={s.wrap}>
+        {[null, 30000, 50000, 70000, 100000].map((b) => (
+          <Chip key={String(b)} label={b ? `${b / 10000}만 원` : '제한 없음'} active={budget === b && !(b && budgetText)} onPress={() => { setBudget(b); setBudgetText(''); }} />
+        ))}
+      </View>
+      <TextInput
+        style={[s.input, { marginTop: 10 }]}
+        value={budgetText}
+        onChangeText={(v) => {
+          const n = parseInt(v.replace(/[^0-9]/g, '') || '0', 10);
+          setBudgetText(n ? String(n) : '');
+          setBudget(n ? (n < 100 ? n * 10000 : n) : null);
+        }}
+        keyboardType="number-pad"
+        placeholder="직접 입력 (원 단위, 예: 45000)"
+      />
+      {again.length > 0 && <Text style={[s.sub, { fontSize: 12 }]}>💗 다시 가고 싶은 곳 {again.length}곳과 비슷하거나 가까운 곳을 먼저 골라요</Text>}
+
       <Pressable style={[s.btn, loading && { opacity: 0.6 }]} disabled={loading} onPress={() => make()}>
         {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>{stops.length ? '🔄 다른 코스 보기' : '✨ 코스 만들기'}</Text>}
       </Pressable>
@@ -135,11 +162,30 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
       {stops.length > 0 && (
         <>
           <Text style={s.h2}>{courseArea?.label} 추천 코스</Text>
+          {plan && budget && (
+            <View style={[s.card, { backgroundColor: plan.over ? '#FFF1E6' : '#EEF8F0', borderColor: plan.over ? '#FFF1E6' : '#EEF8F0' }]}>
+              <Text style={{ fontWeight: '800', color: C.text }}>
+                예상 비용 약 {wonShort(plan.total)} / 예산 {wonShort(budget)}
+              </Text>
+              <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>
+                {plan.over
+                  ? '카페·식사만 남기고 싼 곳으로 골라도 예산보다 조금 넘어요.'
+                  : Object.values(plan.tiers).includes('cheap') || plan.steps.length < 4
+                    ? `예산에 맞추려고 ${[...(plan.steps.length < 4 ? ['일부 단계를 빼고'] : []), ...(Object.values(plan.tiers).includes('cheap') ? ['가성비 좋은 곳 위주로'] : [])].join(' ')} 골랐어요.`
+                    : '예산 안에서 넉넉하게 골랐어요.'}
+                {plan.fromHistory.length ? ` (${plan.fromHistory.join('·')} 비용은 정산 기록 평균 기준)` : ' (정산 기록이 쌓이면 더 정확해져요)'}
+              </Text>
+            </View>
+          )}
           {stops.map((st, i) => {
             const d = i > 0 ? distanceM(placeCoord(stops[i - 1].place), placeCoord(st.place)) : null;
             return (
               <View key={st.place.id}>
-                {d !== null && <Text style={{ textAlign: 'center', color: C.sub, fontSize: 12, marginBottom: 8, marginTop: -4 }}>↓ {formatDist(d)}{d < 1500 ? ` · 걸어서 약 ${Math.max(1, Math.round(d / 70))}분` : ''}</Text>}
+                {d !== null && (
+                  <Text style={{ textAlign: 'center', color: C.sub, fontSize: 12, marginBottom: 8, marginTop: -4 }}>
+                    ↓ {formatDist(d)} · 🚶 약 {walkMinutes(d)}분 · 🚗 약 {driveMinutes(d)}분
+                  </Text>
+                )}
                 <View style={[s.card, { opacity: swapping === i ? 0.5 : 1 }]}>
                   <Pressable style={[s.row, { alignItems: 'flex-start' }]} onPress={() => openPlace(st.place)}>
                     <View style={{ width: 44, alignItems: 'center' }}>
@@ -153,10 +199,15 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
                         {st.reviews != null ? `  ·  📝 블로그 리뷰 ${formatCount(st.reviews)}건` : ''}
                       </Text>
                       <Text style={[s.sub, { marginTop: 4 }]}>{st.place.road_address_name || st.place.address_name}</Text>
+                      {!!st.again && <Text style={{ marginTop: 4, fontSize: 12, color: C.primary }}>{st.again}</Text>}
+                      {plan?.est[st.step] != null && <Text style={[s.sub, { marginTop: 4, fontSize: 12 }]}>💸 예상 약 {wonShort(plan.est[st.step])}{st.tier === 'cheap' ? ' (가성비)' : ''}</Text>}
                     </View>
                     <Pressable onPress={() => wish.toggle(wishFromPlace(st.place))} hitSlop={12} style={{ paddingLeft: 8 }}>
                       <Text style={{ fontSize: 24, color: wish.has(st.place.id) ? C.primary : '#D5D5DA' }}>{wish.has(st.place.id) ? '♥' : '♡'}</Text>
                     </Pressable>
+                  </Pressable>
+                  <Pressable onPress={() => openPlace(st.place)} style={{ marginTop: 8 }}>
+                    <Text style={{ color: C.sub, fontSize: 12 }}>🕐 영업시간·쉬는 날 확인하기 ›</Text>
                   </Pressable>
                   <View style={[s.row, { gap: 8, marginTop: 10 }]}>
                     <SmallBtn label="지도" onPress={() => openPlace(st.place)} />
@@ -168,7 +219,7 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
               </View>
             );
           })}
-          <Pressable style={s.btnGhost} onPress={() => onSave(courseArea?.label.replace('📍 ', '') ?? '', stops.map((x) => x.place.place_name))}>
+          <Pressable style={s.btnGhost} onPress={() => onSave(courseArea?.label.replace('📍 ', '') ?? '', stops.map((x) => x.place.place_name), stops.map((x) => x.place))}>
             <Text style={s.btnGhostText}>이 코스로 데이트 기록하기</Text>
           </Pressable>
         </>
@@ -234,4 +285,8 @@ function SampleCourse({ onSave, onNeedKey }: { onSave: SaveFn; onNeedKey: () => 
       </Pressable>
     </ScrollView>
   );
+}
+
+function wonShort(n: number) {
+  return n >= 10000 ? `${(Math.round(n / 1000) / 10).toString()}만 원` : `${Math.round(n / 100) * 100}원`;
 }
