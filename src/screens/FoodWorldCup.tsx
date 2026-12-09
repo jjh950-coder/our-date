@@ -3,38 +3,132 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Chip } from '../Chip';
 import { C, s } from '../theme';
 
-export type Menu = { name: string; emoji: string; q: string; desc: string };
+export type Menu = { name: string; emoji: string; q: string; desc: string; group: string };
 
-export const MENUS: Menu[] = [
-  { name: '파스타', emoji: '🍝', q: '파스타', desc: '분위기 내기엔 역시' },
-  { name: '초밥', emoji: '🍣', q: '초밥', desc: '오마카세 기분' },
-  { name: '삼겹살', emoji: '🥓', q: '삼겹살', desc: '지글지글 소주 한잔' },
-  { name: '치킨', emoji: '🍗', q: '치킨', desc: '실패 없는 선택' },
-  { name: '피자', emoji: '🍕', q: '피자', desc: '치즈 쭉' },
-  { name: '마라탕', emoji: '🌶️', q: '마라탕', desc: '얼얼하게' },
-  { name: '쌀국수', emoji: '🍜', q: '쌀국수', desc: '뜨끈한 국물' },
-  { name: '떡볶이', emoji: '🍢', q: '떡볶이', desc: '맵단 국룰' },
-  { name: '햄버거', emoji: '🍔', q: '수제버거', desc: '수제버거 한입' },
-  { name: '곱창', emoji: '🔥', q: '곱창', desc: '고소한 곱' },
-  { name: '돈까스', emoji: '🍛', q: '돈까스', desc: '바삭바삭' },
-  { name: '냉면', emoji: '🥶', q: '냉면', desc: '시원하게 한 그릇' },
-  { name: '스테이크', emoji: '🥩', q: '스테이크', desc: '기념일엔 고기' },
-  { name: '타코', emoji: '🌮', q: '타코', desc: '이국적인 한 끼' },
-  { name: '라멘', emoji: '🍥', q: '라멘', desc: '진한 국물' },
-  { name: '샤브샤브', emoji: '🍲', q: '샤브샤브', desc: '건강하게 퐁당' },
-  { name: '족발·보쌈', emoji: '🐷', q: '족발', desc: '야식 끝판왕' },
-  { name: '양꼬치', emoji: '🍢', q: '양꼬치', desc: '칭따오 각' },
-  { name: '회', emoji: '🐟', q: '횟집', desc: '싱싱하게' },
-  { name: '갈비', emoji: '🍖', q: '갈비', desc: '달달한 양념' },
-  { name: '브런치', emoji: '🥞', q: '브런치', desc: '느긋한 낮 데이트' },
-  { name: '커리', emoji: '🍛', q: '커리', desc: '인도 커리와 난' },
-  { name: '딤섬', emoji: '🥟', q: '딤섬', desc: '한입에 쏙' },
-  { name: '닭갈비', emoji: '🐔', q: '닭갈비', desc: '볶음밥까지' },
-  { name: '우동', emoji: '🍜', q: '우동', desc: '쫄깃한 면발' },
-  { name: '부대찌개', emoji: '🥘', q: '부대찌개', desc: '라면사리 추가' },
-  { name: '샐러드', emoji: '🥗', q: '샐러드', desc: '가볍게' },
-  { name: '와인바', emoji: '🍷', q: '와인바', desc: '분위기 있는 밤' },
-];
+// [이름, 이모지, 검색어, 한마디]
+const RAW: Record<string, [string, string, string, string][]> = {
+  한식: [
+    ['김치찌개', '🥘', '김치찌개', '밥도둑 국룰'],
+    ['된장찌개', '🍲', '된장찌개', '구수한 집밥'],
+    ['부대찌개', '🥘', '부대찌개', '라면사리 추가'],
+    ['순두부찌개', '🌶️', '순두부찌개', '보글보글 얼큰'],
+    ['비빔밥', '🍚', '비빔밥', '슥슥 비벼서'],
+    ['불고기', '🍖', '불고기', '달짝지근'],
+    ['갈비찜', '🍖', '갈비찜', '특별한 날엔'],
+    ['감자탕', '🦴', '감자탕', '뼈 발라 먹는 재미'],
+    ['삼계탕', '🐔', '삼계탕', '몸보신'],
+    ['칼국수', '🍜', '칼국수', '바지락 듬뿍'],
+    ['냉면', '🥶', '냉면', '시원하게 한 그릇'],
+    ['국밥', '🍲', '국밥', '든든한 한 그릇'],
+    ['보쌈', '🥬', '보쌈', '쌈 싸 먹는 맛'],
+    ['족발', '🐷', '족발', '야식 끝판왕'],
+    ['닭갈비', '🐔', '닭갈비', '볶음밥까지'],
+    ['찜닭', '🍗', '찜닭', '당면 쫄깃'],
+    ['닭볶음탕', '🍗', '닭볶음탕', '매콤 칼칼'],
+    ['쭈꾸미', '🐙', '쭈꾸미', '불맛 매운맛'],
+    ['낙지볶음', '🐙', '낙지볶음', '스트레스 풀리는 맛'],
+    ['아구찜', '🐟', '아구찜', '콩나물 아삭'],
+    ['한정식', '🍱', '한정식', '한 상 가득'],
+    ['곰탕', '🥣', '곰탕', '뽀얀 국물'],
+    ['수제비', '🥣', '수제비', '비 오는 날 생각나는'],
+    ['전·막걸리', '🥞', '전 막걸리', '비 오는 날엔'],
+  ],
+  고기: [
+    ['삼겹살', '🥓', '삼겹살', '지글지글 소주 한잔'],
+    ['소고기', '🥩', '소고기', '오늘은 플렉스'],
+    ['양념갈비', '🍖', '돼지갈비', '달달한 양념'],
+    ['곱창', '🔥', '곱창', '고소한 곱'],
+    ['막창', '🔥', '막창', '쫄깃쫄깃'],
+    ['양꼬치', '🍢', '양꼬치', '칭따오 각'],
+    ['닭꼬치', '🍢', '닭꼬치', '이자카야 감성'],
+    ['오리고기', '🦆', '오리고기', '건강하게'],
+    ['스테이크', '🥩', '스테이크', '기념일엔 고기'],
+    ['바베큐', '🍖', '바베큐', '훈연 향 가득'],
+  ],
+  분식: [
+    ['떡볶이', '🍢', '떡볶이', '맵단 국룰'],
+    ['김밥', '🍙', '김밥', '소풍 기분'],
+    ['라볶이', '🍜', '라볶이', '면이랑 떡이랑'],
+    ['튀김·순대', '🍤', '분식', '떡볶이 짝꿍'],
+    ['만두', '🥟', '만두', '군만두 찐만두'],
+    ['핫도그', '🌭', '핫도그', '설탕 솔솔'],
+  ],
+  치킨피자: [
+    ['치킨', '🍗', '치킨', '실패 없는 선택'],
+    ['피자', '🍕', '피자', '치즈 쭉'],
+    ['햄버거', '🍔', '수제버거', '수제버거 한입'],
+    ['닭강정', '🍗', '닭강정', '달콤 바삭'],
+  ],
+  일식: [
+    ['초밥', '🍣', '초밥', '오마카세 기분'],
+    ['라멘', '🍥', '라멘', '진한 국물'],
+    ['돈까스', '🍛', '돈까스', '바삭바삭'],
+    ['우동', '🍜', '우동', '쫄깃한 면발'],
+    ['소바', '🥢', '소바', '시원 깔끔'],
+    ['규동·덮밥', '🍚', '덮밥', '한 그릇 뚝딱'],
+    ['오코노미야키', '🥞', '오코노미야키', '가쓰오부시 춤춤'],
+    ['텐동', '🍤', '텐동', '튀김 탑'],
+    ['이자카야', '🏮', '이자카야', '하이볼 한잔'],
+    ['장어덮밥', '🐍', '장어덮밥', '기력 충전'],
+    ['스키야키', '🍲', '스키야키', '날계란 콕'],
+  ],
+  중식: [
+    ['짜장면', '🍜', '짜장면', '이사 날의 맛'],
+    ['짬뽕', '🌶️', '짬뽕', '얼큰 해물'],
+    ['탕수육', '🍖', '탕수육', '부먹 찍먹?'],
+    ['마라탕', '🌶️', '마라탕', '얼얼하게'],
+    ['마라샹궈', '🌶️', '마라샹궈', '볶아서 더 얼얼'],
+    ['훠궈', '🍲', '훠궈', '반반 냄비'],
+    ['딤섬', '🥟', '딤섬', '한입에 쏙'],
+    ['꿔바로우', '🍖', '꿔바로우', '쫀득 바삭'],
+    ['양장피', '🥢', '양장피', '겨자 톡'],
+  ],
+  양식: [
+    ['파스타', '🍝', '파스타', '분위기 내기엔 역시'],
+    ['리조또', '🍚', '리조또', '크리미하게'],
+    ['브런치', '🥞', '브런치', '느긋한 낮 데이트'],
+    ['샌드위치', '🥪', '샌드위치', '가볍게 한입'],
+    ['샐러드', '🥗', '샐러드', '가볍게'],
+    ['감바스', '🦐', '감바스', '빵 찍어 먹기'],
+    ['피쉬앤칩스', '🐟', '피쉬앤칩스', '영국 감성'],
+    ['오믈렛·에그', '🍳', '에그 브런치', '몽글몽글'],
+    ['와인바', '🍷', '와인바', '분위기 있는 밤'],
+  ],
+  아시안: [
+    ['쌀국수', '🍜', '쌀국수', '뜨끈한 국물'],
+    ['분짜', '🥢', '분짜', '새콤달콤'],
+    ['반미', '🥖', '반미', '바삭한 바게트'],
+    ['팟타이', '🍤', '팟타이', '태국 여행 기분'],
+    ['똠얌꿍', '🍲', '똠얌꿍', '새콤 매콤'],
+    ['푸팟퐁커리', '🦀', '푸팟퐁커리', '게살 듬뿍'],
+    ['커리', '🍛', '인도 커리', '커리와 난'],
+    ['타코', '🌮', '타코', '이국적인 한 끼'],
+    ['부리또', '🌯', '부리또', '든든하게 한 손'],
+    ['케밥', '🥙', '케밥', '터키 감성'],
+    ['나시고렝', '🍳', '나시고렝', '인도네시아 볶음밥'],
+  ],
+  해산물: [
+    ['회', '🐟', '횟집', '싱싱하게'],
+    ['조개구이', '🐚', '조개구이', '바닷가 기분'],
+    ['대게·킹크랩', '🦀', '대게', '오늘은 특별하게'],
+    ['랍스터', '🦞', '랍스터', '플렉스 데이'],
+    ['굴', '🦪', '굴', '겨울 제철'],
+    ['해물찜', '🦑', '해물찜', '푸짐하게'],
+    ['장어구이', '🐍', '장어구이', '힘이 불끈'],
+    ['연어', '🍣', '연어', '부드럽게 사르르'],
+  ],
+  샤브전골: [
+    ['샤브샤브', '🍲', '샤브샤브', '건강하게 퐁당'],
+    ['밀푀유나베', '🥬', '밀푀유나베', '예쁘고 맛있게'],
+    ['곱창전골', '🍲', '곱창전골', '얼큰 고소'],
+  ],
+};
+
+const GROUP_LABEL: Record<string, string> = { 치킨피자: '치킨·피자·버거', 샤브전골: '샤브·전골' };
+
+export const MENUS: Menu[] = Object.entries(RAW).flatMap(([group, list]) => list.map(([name, emoji, q, desc]) => ({ name, emoji, q, desc, group })));
+
+const GROUPS = Object.keys(RAW);
 
 function shuffle<T>(a: T[]) {
   const b = [...a];
@@ -45,10 +139,14 @@ function shuffle<T>(a: T[]) {
   return b;
 }
 
-const roundName = (n: number) => (n === 2 ? '결승' : `${n}강`);
+const roundName = (n: number) => (n === 2 ? '결승' : n === 4 ? '준결승' : `${n}강`);
+
+type Size = 8 | 16 | 32 | 64;
+const SIZES: Size[] = [64, 32, 16, 8];
 
 export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean) => void }) {
-  const [size, setSize] = useState<8 | 16 | 32>(16);
+  const [size, setSize] = useState<Size>(64);
+  const [showAll, setShowAll] = useState(false);
   const [round, setRound] = useState<Menu[] | null>(null); // 이번 라운드 참가자
   const [winners, setWinners] = useState<Menu[]>([]); // 다음 라운드 진출
   const [idx, setIdx] = useState(0); // 몇 번째 대결
@@ -56,8 +154,7 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
   const [path, setPath] = useState<{ round: string; win: Menu; lose: Menu }[]>([]);
 
   const start = () => {
-    const n = Math.min(size, MENUS.length >= 32 ? 32 : 16);
-    setRound(shuffle(MENUS).slice(0, n));
+    setRound(shuffle(MENUS).slice(0, Math.min(size, MENUS.length)));
     setWinners([]);
     setIdx(0);
     setChamp(null);
@@ -139,25 +236,37 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
       <Text style={[s.sub, { marginTop: 4, lineHeight: 19 }]}>뭐 먹을지 못 정할 때! 둘 중 하나씩 고르다 보면 오늘의 메뉴가 정해져요. 우승 메뉴로 근처 맛집도 바로 찾아 드려요.</Text>
       <Text style={s.h2}>몇 강으로 할까요?</Text>
       <View style={s.wrap}>
-        {([8, 16, 32] as const)
-          .filter((n) => n <= MENUS.length)
-          .map((n) => (
-            <Chip key={n} label={`${n}강`} active={size === n} onPress={() => setSize(n)} />
-          ))}
+        {SIZES.filter((n) => n <= MENUS.length).map((n) => (
+          <Chip key={n} label={`${n}강${n === 64 ? ' (정통)' : n === 8 ? ' (빠르게)' : ''}`} active={size === n} onPress={() => setSize(n)} />
+        ))}
       </View>
-      <View style={[s.card, { marginTop: 16 }]}>
-        <View style={s.wrap}>
-          {MENUS.map((m) => (
-            <Text key={m.name} style={{ fontSize: 13, color: C.sub, marginRight: 10, marginVertical: 3 }}>
-              {m.emoji} {m.name}
-            </Text>
+      <Text style={[s.sub, { marginTop: 10 }]}>
+        {size}강은 {size - 1}번 고르면 끝나요 · 메뉴 {MENUS.length}가지 중 {size}개를 무작위로 뽑아요
+      </Text>
+      <Pressable style={[s.btn, { marginTop: 12 }]} onPress={start}>
+        <Text style={s.btnText}>{size}강 시작하기</Text>
+      </Pressable>
+      <Pressable onPress={() => setShowAll(!showAll)} style={{ marginTop: 18 }}>
+        <Text style={{ color: C.primary, fontWeight: '700' }}>
+          {showAll ? '▲' : '▼'} 전체 메뉴 {MENUS.length}가지 보기
+        </Text>
+      </Pressable>
+      {showAll && (
+        <View style={[s.card, { marginTop: 10 }]}>
+          {GROUPS.map((g) => (
+            <View key={g} style={{ marginBottom: 8 }}>
+              <Text style={{ fontWeight: '700', color: C.text, marginBottom: 2 }}>{GROUP_LABEL[g] ?? g}</Text>
+              <View style={s.wrap}>
+                {MENUS.filter((m) => m.group === g).map((m) => (
+                  <Text key={m.name} style={{ fontSize: 13, color: C.sub, marginRight: 10, marginVertical: 2 }}>
+                    {m.emoji} {m.name}
+                  </Text>
+                ))}
+              </View>
+            </View>
           ))}
         </View>
-        <Text style={[s.sub, { fontSize: 12, marginTop: 8 }]}>이 중에서 {size}개를 무작위로 뽑아요</Text>
-      </View>
-      <Pressable style={[s.btn, { marginTop: 8 }]} onPress={start}>
-        <Text style={s.btnText}>시작하기</Text>
-      </Pressable>
+      )}
     </ScrollView>
   );
 }
