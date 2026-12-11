@@ -6,6 +6,7 @@ import { Chip } from '../Chip';
 import { openDirections, openKakaoSearch, openPlace, placeCoord } from '../kakao';
 import { today } from '../storage';
 import { C, s } from '../theme';
+import { MichelinBadge } from './MichelinView';
 import { linkSource, useWishlist, WishItem } from '../wishlist';
 import { openNaver } from '../naver';
 
@@ -86,6 +87,7 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
           <View style={[s.row, { alignItems: 'flex-start' }]}>
             <Pressable style={{ flex: 1 }} onPress={() => (w.place ? openPlace(w.place) : openKakaoSearch(w.name))}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: C.text }}>{w.name}</Text>
+              {w.place && <MichelinBadge place={w.place} />}
               <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>
                 {w.category}
                 {w.visitedAt ? ` · ${w.visitedAt.slice(0, 10)} 다녀옴 ✓` : ''}

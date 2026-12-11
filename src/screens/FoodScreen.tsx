@@ -5,6 +5,7 @@ import { FOODS, REGIONS, RESTAURANTS } from '../data';
 import { C, s } from '../theme';
 import { KakaoPlace } from '../kakao';
 import { KakaoSearch } from './KakaoSearch';
+import { MichelinView } from './MichelinView';
 import { useWishlist } from '../wishlist';
 
 function SampleFood() {
@@ -82,17 +83,18 @@ function SampleFood() {
 }
 
 export function FoodScreen({ onRecord }: { onRecord: (p: KakaoPlace) => void }) {
-  const [mode, setMode] = useState<'search' | 'sample'>('search');
+  const [mode, setMode] = useState<'search' | 'michelin' | 'sample'>('search');
   return (
     <View style={s.screen}>
       <View style={{ flexDirection: 'row', marginHorizontal: 20, marginTop: 4, backgroundColor: C.primarySoft, borderRadius: 12, padding: 4 }}>
-        {([['search', '카카오맵 검색'], ['sample', '추천 맛집']] as const).map(([k, label]) => (
+        {([['search', '카카오맵 검색'], ['michelin', '⭐ 미쉐린'], ['sample', '추천 맛집']] as const).map(([k, label]) => (
           <Pressable key={k} onPress={() => setMode(k)} style={{ flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center', backgroundColor: mode === k ? '#fff' : 'transparent' }}>
             <Text style={{ fontWeight: '700', color: mode === k ? C.primary : C.sub }}>{label}</Text>
           </Pressable>
         ))}
       </View>
       {mode === 'search' && <KakaoSearch onRecord={onRecord} />}
+      {mode === 'michelin' && <MichelinView />}
       {mode === 'sample' && <SampleFood />}
     </View>
   );

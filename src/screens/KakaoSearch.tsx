@@ -9,6 +9,7 @@ import { EMPTY_NAVER, formatCount, hasNaver, NaverError, NaverKeys, openNaver, r
 import { KeySettings } from './KeySettings';
 import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
+import { MichelinBadge } from './MichelinView';
 
 /** 다른 화면(음식 월드컵 등)에서 검색어를 넘겨 바로 찾을 때 */
 export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: CategoryName; area?: string };
@@ -198,6 +199,7 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
           <View style={s.row}>
             <Pressable style={{ flex: 1 }} onPress={() => openPlace(item)}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: C.text }}>{item.place_name}</Text>
+              <MichelinBadge place={item} />
               <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>
                 {shortCategory(item.category_name)}
                 {counts[item.id] != null ? `  ·  📝 블로그 리뷰 ${formatCount(counts[item.id])}건` : ''}

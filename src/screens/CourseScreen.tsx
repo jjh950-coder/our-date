@@ -11,6 +11,7 @@ import { EMPTY_NAVER, formatCount, hasNaver, NaverKeys, openNaver } from '../nav
 import { KeySettings } from './KeySettings';
 import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
+import { MichelinBadge } from './MichelinView';
 
 const STEP_ICON: Record<Step, string> = { 카페: '☕', 놀거리: '🎡', 식사: '🍽️', 밤: '🌙' };
 
@@ -194,6 +195,7 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
                     </View>
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <Text style={{ fontSize: 16, fontWeight: '700', color: C.text }}>{st.place.place_name}</Text>
+                      <MichelinBadge place={st.place} />
                       <Text style={{ marginTop: 4, fontSize: 12, color: C.primary, fontWeight: '600' }}>
                         {shortCategory(st.place.category_name)}
                         {st.reviews != null ? `  ·  📝 블로그 리뷰 ${formatCount(st.reviews)}건` : ''}
