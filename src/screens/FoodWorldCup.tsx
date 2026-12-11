@@ -3,6 +3,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Chip } from '../Chip';
 import { C, s } from '../theme';
 import { PLAY_RAW } from '../playItems';
+import { TRIP_RAW } from '../tripItems';
+import type { SearchPreset } from './KakaoSearch';
 
 export type Menu = { name: string; emoji: string; q: string; desc: string; group: string };
 
@@ -130,8 +132,11 @@ const GROUP_LABEL: Record<string, string> = { 치킨피자: '치킨·피자·버
 const build = (raw: typeof RAW): Menu[] => Object.entries(raw).flatMap(([group, list]) => list.map(([name, emoji, q, desc]) => ({ name, emoji, q, desc, group })));
 export const MENUS: Menu[] = build(RAW);
 export const PLAYS: Menu[] = build(PLAY_RAW);
+export const TRIPS: Menu[] = build(TRIP_RAW);
 
-export type CupKind = 'food' | 'play';
+export type CupKind = 'food' | 'play' | 'trip';
+type SearchReq = Omit<SearchPreset, 'n'>;
+type Action = { label: (n: string) => string; req: (m: Menu) => SearchReq };
 type Pool = {
   items: Menu[];
   groups: string[];
@@ -140,8 +145,7 @@ type Pool = {
   ask: string;
   result: string;
   unit: string;
-  near: (n: string) => string;
-  region: (n: string) => string;
+  actions: Action[];
 };
 const POOLS: Record<CupKind, Pool> = {
   food: {
@@ -152,8 +156,10 @@ const POOLS: Record<CupKind, Pool> = {
     ask: '둘 중 더 먹고 싶은 걸 골라요!',
     result: '🏆 오늘의 메뉴는',
     unit: '메뉴',
-    near: (n) => `📍 내 주변 ${n} 맛집 찾기`,
-    region: (n) => `🔎 지역 골라서 ${n} 맛집 찾기`,
+    actions: [
+      { label: (n) => `📍 내 주변 ${n} 맛집 찾기`, req: (m) => ({ q: m.q, nearMe: true, cat: '음식점' }) },
+      { label: (n) => `🔎 지역 골라서 ${n} 맛집 찾기`, req: (m) => ({ q: m.q, nearMe: false, cat: '음식점' }) },
+    ],
   },
   play: {
     items: PLAYS,
@@ -163,8 +169,24 @@ const POOLS: Record<CupKind, Pool> = {
     ask: '둘 중 더 하고 싶은 걸 골라요!',
     result: '🏆 오늘의 데이트는',
     unit: '데이트',
-    near: (n) => `📍 내 주변 ${n} 찾기`,
-    region: (n) => `🔎 지역 골라서 ${n} 찾기`,
+    actions: [
+      { label: (n) => `📍 내 주변 ${n} 찾기`, req: (m) => ({ q: m.q, nearMe: true, cat: '전체' }) },
+      { label: (n) => `🔎 지역 골라서 ${n} 찾기`, req: (m) => ({ q: m.q, nearMe: false, cat: '전체' }) },
+    ],
+  },
+  trip: {
+    items: TRIPS,
+    groups: Object.keys(TRIP_RAW),
+    title: '여행지 월드컵 ✈️',
+    intro: '이번 여행 어디로 갈지 못 정할 때! 둘 중 하나씩 고르다 보면 우리 여행지가 정해져요. 우승한 곳의 맛집, 가볼 만한 곳, 숙소도 바로 찾아 드려요.',
+    ask: '둘 중 더 가고 싶은 곳을 골라요!',
+    result: '✈️ 우리 다음 여행지는',
+    unit: '여행지',
+    actions: [
+      { label: (n) => `🍽️ ${n} 맛집 찾기`, req: (m) => ({ q: '', area: m.q, nearMe: false, cat: '음식점' }) },
+      { label: (n) => `📸 ${n} 가볼 만한 곳`, req: (m) => ({ q: '', area: m.q, nearMe: false, cat: '관광명소' }) },
+      { label: (n) => `🏨 ${n} 숙소 찾기`, req: (m) => ({ q: '', area: m.q, nearMe: false, cat: '숙소' }) },
+    ],
   },
 };
 
@@ -182,7 +204,7 @@ const roundName = (n: number) => (n === 2 ? '결승' : n === 4 ? '준결승' : `
 type Size = 8 | 16 | 32 | 64;
 const SIZES: Size[] = [64, 32, 16, 8];
 
-export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean, kind: CupKind) => void }) {
+export function FoodWorldCup({ onSearch }: { onSearch: (p: SearchReq) => void }) {
   const [kind, setKind] = useState<CupKind>('food');
   const pool = POOLS[kind];
   const MENUS = pool.items;
@@ -230,12 +252,11 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
           <Text style={[s.sub, { marginTop: 6 }]}>🎉 {champ.desc}</Text>
           {final && <Text style={[s.sub, { marginTop: 10, fontSize: 12 }]}>결승에서 {final.lose.emoji} {final.lose.name}을(를) 이겼어요</Text>}
         </View>
-        <Pressable style={[s.btn, { marginTop: 8 }]} onPress={() => onSearch(champ, true, kind)}>
-          <Text style={s.btnText}>{pool.near(champ.name)}</Text>
-        </Pressable>
-        <Pressable style={[s.btnGhost, { marginTop: 8 }]} onPress={() => onSearch(champ, false, kind)}>
-          <Text style={s.btnGhostText}>{pool.region(champ.name)}</Text>
-        </Pressable>
+        {pool.actions.map((a, i) => (
+          <Pressable key={i} style={[i === 0 ? s.btn : s.btnGhost, { marginTop: 8 }]} onPress={() => onSearch(a.req(champ))}>
+            <Text style={i === 0 ? s.btnText : s.btnGhostText}>{a.label(champ.name)}</Text>
+          </Pressable>
+        ))}
         <Pressable style={{ marginTop: 16, alignItems: 'center' }} onPress={start}>
           <Text style={{ color: C.primary, fontWeight: '700' }}>↻ 한 판 더</Text>
         </Pressable>
@@ -278,6 +299,7 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
           [
             ['food', '🍽️ 음식'],
             ['play', '💕 데이트'],
+            ['trip', '✈️ 여행지'],
           ] as const
         ).map(([k, label]) => (
           <Pressable
@@ -286,9 +308,9 @@ export function FoodWorldCup({ onSearch }: { onSearch: (m: Menu, nearMe: boolean
               setKind(k);
               setShowAll(false);
             }}
-            style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', borderWidth: 2, borderColor: kind === k ? C.primary : '#F0E6E9', backgroundColor: kind === k ? C.primarySoft : C.card }}
+            style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', borderWidth: 2, minWidth: 0, borderColor: kind === k ? C.primary : '#F0E6E9', backgroundColor: kind === k ? C.primarySoft : C.card }}
           >
-            <Text style={{ fontWeight: '800', fontSize: 16, color: kind === k ? C.primary : C.sub }}>{label}</Text>
+            <Text numberOfLines={1} style={{ fontWeight: '800', fontSize: 15, color: kind === k ? C.primary : C.sub }}>{label}</Text>
           </Pressable>
         ))}
       </View>

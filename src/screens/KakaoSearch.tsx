@@ -11,13 +11,13 @@ import { useWishlist, wishFromPlace } from '../wishlist';
 import { C, s } from '../theme';
 
 /** 다른 화면(음식 월드컵 등)에서 검색어를 넘겨 바로 찾을 때 */
-export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: CategoryName };
+export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: CategoryName; area?: string };
 
 export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) => void; preset?: SearchPreset | null }) {
   const [savedKey, setSavedKey, keyLoaded] = useStored<string>('kakaoKey', '');
   const key = savedKey || ENV_KEY;
   const [keyEdit, setKeyEdit] = useState(false);
-  const [area, setArea] = useState<Area | null>(null);
+  const [area, setArea] = useState<Area | null>(preset?.area ? { label: preset.area, query: preset.area } : null);
   const [category, setCategory] = useState<CategoryName>('음식점');
   const [q, setQ] = useState('');
   const [results, setResults] = useState<KakaoPlace[]>([]);
@@ -33,7 +33,7 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
   const [naverWarn, setNaverWarn] = useState('');
 
   const run = async (nextPage = 1, a: Area | null = area, qText: string = q, cat: CategoryName = category) => {
-    const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시' };
+    const DEFAULT_KW: Record<CategoryName, string> = { 전체: '맛집', 음식점: '맛집', 카페: '카페', 관광명소: '가볼만한곳', 문화시설: '전시', 숙소: '숙소' };
     const kw = qText.trim() || DEFAULT_KW[cat];
     const query = a?.near ? kw : `${a?.query ?? ''} ${kw}`.trim();
     if (!a && !qText.trim()) {
@@ -67,6 +67,12 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
     setQ(preset.q);
     setCategory(cat);
     setError('');
+    if (preset.area) {
+      const a = { label: preset.area, query: preset.area };
+      setArea(a);
+      if (key) run(1, a, preset.q, cat);
+      return;
+    }
     if (!preset.nearMe || !key) {
       setResults([]);
       setSearched(false);

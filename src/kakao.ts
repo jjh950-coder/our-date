@@ -20,7 +20,7 @@ export type KakaoResult = { places: KakaoPlace[]; isEnd: boolean; total: number 
 // .env 파일에 EXPO_PUBLIC_KAKAO_REST_KEY=... 로 넣어도 되고, 앱 설정 칸에 입력해도 됩니다.
 export const ENV_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_KEY ?? '';
 
-export const CATEGORY = { 전체: '', 음식점: 'FD6', 카페: 'CE7', 관광명소: 'AT4', 문화시설: 'CT1' } as const;
+export const CATEGORY = { 전체: '', 음식점: 'FD6', 카페: 'CE7', 관광명소: 'AT4', 문화시설: 'CT1', 숙소: 'AD5' } as const;
 export type CategoryName = keyof typeof CATEGORY;
 
 export class KakaoError extends Error {}
