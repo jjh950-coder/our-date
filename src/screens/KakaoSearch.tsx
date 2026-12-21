@@ -26,6 +26,7 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
   const [q, setQ] = useState('');
   const [results, setResults] = useState<KakaoPlace[]>([]);
   const [page, setPage] = useState(1);
+  const batchOf = useRef<Record<string, number>>({}); // 장소 id → 몇 번째 더보기에서 나왔는지
   const [isEnd, setIsEnd] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +50,11 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
     setError('');
     try {
       const r = await searchPlaces(key, query, cat, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
-      setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
+      // 더보기: 위에 있던 목록은 그대로 두고, 처음 보는 곳만 아래에 붙여요
+      if (nextPage === 1) batchOf.current = {};
+      const fresh = r.places.filter((p) => !(p.id in batchOf.current));
+      fresh.forEach((p) => (batchOf.current[p.id] = nextPage));
+      setResults((prev) => (nextPage === 1 ? fresh : [...prev, ...fresh]));
       // 검색 결과가 보이게 아래로 내려가요
       if (nextPage === 1 && r.places.length) setTimeout(() => kb.ref.current?.scrollToOffset({ offset: Math.max(0, headerH.current - 8), animated: true }), 250);
       if (hasNaver(naver)) {
@@ -128,7 +133,10 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
   }
 
   const byReview = hasNaver(naver) && sortMode === 'review';
-  const data = byReview ? [...results].sort((a, b) => (counts[b.id] ?? -1) - (counts[a.id] ?? -1)) : results;
+  // 리뷰순은 같은 '더보기' 묶음 안에서만 정렬해서, 이미 본 목록 순서가 바뀌지 않게
+  const data = byReview
+    ? [...results].sort((a, b) => (batchOf.current[a.id] ?? 0) - (batchOf.current[b.id] ?? 0) || (counts[b.id] ?? -1) - (counts[a.id] ?? -1))
+    : results;
 
   return (
     <FlatList
