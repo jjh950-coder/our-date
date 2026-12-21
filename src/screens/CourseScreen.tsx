@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useKeyboardScroll } from '../keyboard';
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Modal, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View } from 'react-native';
 import { Area, AreaPicker } from '../AreaPicker';
 import { Chip } from '../Chip';
 import { makeCourse, Mood, MOODS, REGIONS, Step } from '../data';
@@ -60,7 +60,8 @@ function MoodChips({ mood, setMood }: { mood: Mood | null; setMood: (m: Mood | n
 
 // 카카오 장소 검색으로 전국 어디서나 실제 코스 만들기
 function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: string; naver: NaverKeys; onSave: SaveFn; startArea: Area | null; onSettings: () => void }) {
-  const kb = useKeyboardScroll();
+  const kb = useKeyboardScroll<ScrollViewInstance>();
+  const resultY = useRef(0);
   const [warn, setWarn] = useState('');
   const [records] = useStored<DateRecord[]>('records', []);
   const again = useMemo(() => records.filter((r) => r.again).flatMap((r) => r.spots ?? []), [records]);
@@ -84,6 +85,7 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
       setError('지역을 입력하거나 📍 내 위치를 눌러 주세요.');
       return;
     }
+    Keyboard.dismiss();
     setLoading(true);
     setError('');
     try {
@@ -93,6 +95,8 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
       const c = await buildCourse(apiKey, a, m, { ...opts, tiers: p?.tiers, steps: p?.steps });
       setStops(c);
       setCourseArea(a);
+      // 만든 코스가 보이게 아래로 내려가요
+      if (c.length) setTimeout(() => kb.ref.current?.scrollTo({ y: Math.max(0, resultY.current - 8), animated: true }), 250);
       if (!c.length) setError(`"${a.label}"에서 장소를 찾지 못했어요. 지역 이름을 바꿔 보세요.`);
     } catch (e) {
       setError(errMsg(e));
@@ -164,7 +168,9 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
 
       {stops.length > 0 && (
         <>
-          <Text style={s.h2}>{courseArea?.label} 추천 코스</Text>
+          <Text style={s.h2} onLayout={(e) => (resultY.current = e.nativeEvent.layout.y)}>
+            {courseArea?.label} 추천 코스
+          </Text>
           {plan && budget && (
             <View style={[s.card, { backgroundColor: plan.over ? '#FFF1E6' : '#EEF8F0', borderColor: plan.over ? '#FFF1E6' : '#EEF8F0' }]}>
               <Text style={{ fontWeight: '800', color: C.text }}>

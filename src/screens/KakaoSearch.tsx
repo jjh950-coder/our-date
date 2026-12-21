@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useKeyboardScroll } from '../keyboard';
-import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { Chip } from '../Chip';
 import { Area, AreaPicker } from '../AreaPicker';
 import { CATEGORY, CategoryName, ENV_KEY, KakaoError, KakaoPlace, openDirections, openPlace, regionName, searchPlaces, shortCategory } from '../kakao';
@@ -17,7 +17,8 @@ export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: Catego
 
 export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) => void; preset?: SearchPreset | null }) {
   const [savedKey, setSavedKey, keyLoaded] = useStored<string>('kakaoKey', '');
-  const kb = useKeyboardScroll();
+  const kb = useKeyboardScroll<FlatList<KakaoPlace>>();
+  const headerH = useRef(0);
   const key = savedKey || ENV_KEY;
   const [keyEdit, setKeyEdit] = useState(false);
   const [area, setArea] = useState<Area | null>(preset?.area ? { label: preset.area, query: preset.area } : null);
@@ -43,11 +44,14 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
       setError('지역을 입력하거나 검색어를 넣어 주세요.');
       return;
     }
+    Keyboard.dismiss();
     setLoading(true);
     setError('');
     try {
       const r = await searchPlaces(key, query, cat, { page: nextPage, near: a?.near, radius: 3000, sort: a?.near ? 'distance' : 'accuracy' });
       setResults((prev) => (nextPage === 1 ? r.places : [...prev, ...r.places]));
+      // 검색 결과가 보이게 아래로 내려가요
+      if (nextPage === 1 && r.places.length) setTimeout(() => kb.ref.current?.scrollToOffset({ offset: Math.max(0, headerH.current - 8), animated: true }), 250);
       if (hasNaver(naver)) {
         setNaverWarn('');
         reviewCounts(naver, r.places)
@@ -137,7 +141,7 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
       data={data}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={
-        <View>
+        <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)}>
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={s.h1}>카카오맵 검색 🔎</Text>
             <Pressable onPress={() => setKeyEdit(true)} hitSlop={10}>
