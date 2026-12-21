@@ -31,15 +31,39 @@ function normProvince(tok: string) {
   return PROVINCE_ALIAS[tok] ?? null;
 }
 
-/** 찜한 곳의 지역: { folder: '서울', sub: '마포구' } */
-export function wishRegion(w: WishItem): { folder: string; sub: string } {
-  const addr = w.place?.address_name || w.place?.road_address_name || w.address || '';
+/** 큰 도시(특별·광역시)는 도시 이름이 폴더, 그 안을 구별로 */
+const METRO = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종'];
+
+/** 수원시 → 수원, 가평군 → 가평 */
+function cityName(tok: string) {
+  return tok.length > 2 ? tok.replace(/(시|군)$/, '') : tok;
+}
+
+/**
+ * 찜한 곳의 지역 폴더: 시·군 단위
+ * 예) 경기 가평군 → 가평 / 경기 고양시 일산동구 → 일산 / 경기 고양시 덕양구 → 고양 / 서울 마포구 → 서울(마포구)
+ */
+export function autoRegion(addr: string): { folder: string; sub: string } {
   const toks = addr.split(/\s+/).filter(Boolean);
   const prov = toks[0] ? normProvince(toks[0]) : null;
-  const sub = prov && toks[1] && /(시|군|구)$/.test(toks[1]) ? toks[1] : '';
-  if (w.folder) return { folder: w.folder, sub: w.folder === prov ? sub : '' };
-  if (prov) return { folder: prov, sub: prov === '세종' ? '' : sub };
-  return { folder: NO_REGION, sub: '' };
+  if (!prov) return { folder: NO_REGION, sub: '' };
+  if (METRO.includes(prov)) {
+    const gu = toks[1] && /(구|군)$/.test(toks[1]) ? toks[1] : '';
+    return { folder: prov, sub: gu };
+  }
+  const city = toks[1] && /(시|군)$/.test(toks[1]) ? toks[1] : '';
+  if (!city) return { folder: prov, sub: '' };
+  const next = toks[2] ?? '';
+  if (city === '고양시' && /^일산/.test(next)) return { folder: '일산', sub: next };
+  const sub = /(구|읍|면|동|가)$/.test(next) && !/\d/.test(next.replace(/\d+가$/, '')) ? next.replace(/\d+가$/, '') : '';
+  return { folder: cityName(city), sub };
+}
+
+export function wishRegion(w: WishItem): { folder: string; sub: string } {
+  const addr = w.place?.address_name || w.place?.road_address_name || w.address || '';
+  const auto = autoRegion(addr);
+  if (w.folder) return { folder: w.folder, sub: w.folder === auto.folder ? auto.sub : '' };
+  return auto;
 }
 
 // 공유받은 글에서 링크와 장소 이름 추측

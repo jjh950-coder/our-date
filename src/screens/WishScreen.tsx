@@ -7,7 +7,7 @@ import { openDirections, openKakaoSearch, openPlace, placeCoord } from '../kakao
 import { today } from '../storage';
 import { C, s } from '../theme';
 import { MichelinBadge } from './MichelinView';
-import { linkSource, NO_REGION, PROVINCES, useWishlist, WishItem, wishRegion } from '../wishlist';
+import { linkSource, NO_REGION, useWishlist, WishItem, wishRegion } from '../wishlist';
 import { useKeyboardScroll } from '../keyboard';
 import { openNaver } from '../naver';
 
@@ -25,6 +25,14 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
   const kb = useKeyboardScroll<FlatList<Row>>();
   const [folder, setFolder] = useState<string | null>(null); // null = 폴더 목록, '*' = 전체
   const [moving, setMoving] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState('');
+  // 폴더 바꾸기에서 고를 수 있는 폴더 (지금 있는 폴더 + 자주 가는 지역)
+  const allFolders = Array.from(new Set([...list.map((w) => wishRegion(w).folder).filter((f) => f !== NO_REGION), '서울', '부산', '가평', '일산', '고양', '수원', '인천', '강릉', '속초', '제주', '서귀포']));
+  const moveTo = (id: string, f: string) => {
+    patch(id, { folder: f });
+    setMoving(null);
+    setNewFolder('');
+  };
 
   useEffect(() => {
     if (sharedText) {
@@ -49,7 +57,7 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
   const folderList = [...folders.entries()].sort((a, b) => {
     if (a[0] === NO_REGION) return 1;
     if (b[0] === NO_REGION) return -1;
-    return b[1] - a[1] || PROVINCES.indexOf(a[0]) - PROVINCES.indexOf(b[0]);
+    return b[1] - a[1] || a[0].localeCompare(b[0]);
   });
   const openFolder = folder && (folder === '*' || folders.has(folder)) ? folder : null;
 
@@ -111,16 +119,8 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
           </Pressable>
           {moving === w.id && (
             <View style={[s.wrap, { marginTop: 6 }]}>
-              {PROVINCES.map((p) => (
-                <Chip
-                  key={p}
-                  label={p}
-                  active={wishRegion(w).folder === p}
-                  onPress={() => {
-                    patch(w.id, { folder: p });
-                    setMoving(null);
-                  }}
-                />
+              {allFolders.map((p) => (
+                <Chip key={p} label={p} active={wishRegion(w).folder === p} onPress={() => moveTo(w.id, p)} />
               ))}
               {w.folder && (
                 <Chip
@@ -132,6 +132,23 @@ export function WishScreen({ onFind, onCourse, onVisited, sharedText, onSharedDo
                   }}
                 />
               )}
+              <View style={[s.row, { gap: 8, marginTop: 6, width: '100%' }]}>
+                <TextInput
+                  style={[s.input, { flex: 1, marginBottom: 0, paddingVertical: 8 }]}
+                  value={newFolder}
+                  onChangeText={setNewFolder}
+                  onFocus={kb.onInputFocus}
+                  placeholder="새 폴더 이름 (예: 파주)"
+                  returnKeyType="done"
+                  onSubmitEditing={() => newFolder.trim() && moveTo(w.id, newFolder.trim())}
+                />
+                <Pressable
+                  onPress={() => newFolder.trim() && moveTo(w.id, newFolder.trim())}
+                  style={{ backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>옮기기</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 
