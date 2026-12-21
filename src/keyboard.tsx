@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, LayoutChangeEvent, Platform, ScrollViewInstance, ViewStyle } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, Platform, ScrollViewInstance, TextInput, ViewStyle } from 'react-native';
 
 // 키보드가 뜨면 화면을 키보드 위로 밀어 올림 (안드로이드 전체화면 모드에서도 동작)
 export function KeyboardSafe({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -63,4 +63,63 @@ export function useKeyboardVisible() {
     };
   }, []);
   return visible;
+}
+
+/**
+ * 스크롤 화면(ScrollView·FlatList) 아무 데나 붙이면, 키보드가 뜰 때 누른 입력칸이
+ * 키보드에 가리지 않게 화면을 위로 밀어 올려요.
+ * 사용: const kb = useKeyboardScroll(); <FlatList ref={kb.ref} onScroll={kb.onScroll} scrollEventThrottle={16} />
+ */
+export function useKeyboardScroll<T = any>() {
+  const ref = useRef<T>(null);
+  const offset = useRef(0);
+  const kbTop = useRef<number | null>(null);
+
+  const reveal = () => {
+    const top = kbTop.current;
+    const list: any = ref.current;
+    const input: any = (TextInput as any).State?.currentlyFocusedInput?.();
+    if (top == null || !list || !input?.measureInWindow) return;
+    const node = list.getNativeScrollRef?.() ?? list.getScrollRef?.() ?? list;
+    const check = (cy: number, ch: number) =>
+      input.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        // 이 스크롤 화면 안에 있는 입력칸만
+        if (y < cy - 4 || y > cy + Math.max(ch, 1) + 400) return;
+        const bottom = y + h + 24;
+        const limit = Math.min(top, cy + ch);
+        if (bottom > limit) {
+          const target = offset.current + (bottom - limit);
+          if (list.scrollToOffset) list.scrollToOffset({ offset: target, animated: true });
+          else list.scrollTo?.({ y: target, animated: true });
+        }
+      });
+    if (node?.measureInWindow) node.measureInWindow((_x: number, y: number, _w: number, h: number) => check(y, h));
+    else check(0, top);
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      kbTop.current = e.endCoordinates.screenY;
+      // 화면이 줄어든 뒤에 계산
+      setTimeout(reveal, 180);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      kbTop.current = null;
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  return {
+    ref,
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      offset.current = e.nativeEvent.contentOffset.y;
+    },
+    scrollEventThrottle: 16,
+    /** 키보드가 이미 떠 있을 때 다른 칸을 누르면 */
+    onInputFocus: () => setTimeout(reveal, 250),
+  };
 }

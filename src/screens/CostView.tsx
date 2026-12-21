@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useKeyboardScroll } from '../keyboard';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { COST_CATEGORIES, costTotal, DateRecord, DEFAULT_NAMES, Names, today, useStored, won } from '../storage';
 import { C, s } from '../theme';
@@ -44,9 +45,10 @@ export function CostView({ records, onOpen }: { records: DateRecord[]; onOpen: (
   const maxRecent = Math.max(1, ...recentTotals);
   const allTotal = records.reduce((a, r) => a + costTotal(r), 0);
   const isSettled = !!settled[month];
+  const kb = useKeyboardScroll();
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={kb.ref} onScroll={kb.onScroll} scrollEventThrottle={16} style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <Text style={s.h1}>데이트 비용 💸</Text>
         <Pressable onPress={() => setNameEdit((v) => !v)} hitSlop={10}>

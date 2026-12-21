@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useKeyboardScroll } from '../keyboard';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Area, AreaPicker } from '../AreaPicker';
 import { Chip } from '../Chip';
@@ -59,6 +60,7 @@ function MoodChips({ mood, setMood }: { mood: Mood | null; setMood: (m: Mood | n
 
 // 카카오 장소 검색으로 전국 어디서나 실제 코스 만들기
 function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: string; naver: NaverKeys; onSave: SaveFn; startArea: Area | null; onSettings: () => void }) {
+  const kb = useKeyboardScroll();
   const [warn, setWarn] = useState('');
   const [records] = useStored<DateRecord[]>('records', []);
   const again = useMemo(() => records.filter((r) => r.again).flatMap((r) => r.spots ?? []), [records]);
@@ -120,7 +122,7 @@ function RealCourse({ apiKey, naver, onSave, startArea, onSettings }: { apiKey: 
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={kb.ref} onScroll={kb.onScroll} scrollEventThrottle={16} style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
       <Text style={s.h1}>오늘 어디 갈까? 💕</Text>
       <Text style={s.sub}>전국 어디든 지역을 입력하면 걸어서 이동할 수 있는 코스를 짜드려요</Text>
       <Pressable onPress={onSettings} style={[s.card, { marginTop: 10, marginBottom: 0, paddingVertical: 10, backgroundColor: hasNaver(naver) ? C.card : C.primarySoft, borderColor: hasNaver(naver) ? C.line : C.primarySoft }]}>

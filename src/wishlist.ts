@@ -14,7 +14,33 @@ export type WishItem = {
   addedAt: string;
   visitedAt?: string; // 다녀온 날
   link?: string; // 인스타·블로그 등 원본 링크
+  folder?: string; // 직접 고른 지역 폴더 (없으면 주소로 자동)
 };
+
+/** 시·도 이름 정리: 서울특별시 → 서울 */
+export const PROVINCES = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+const PROVINCE_ALIAS: Record<string, string> = {
+  서울특별시: '서울', 부산광역시: '부산', 대구광역시: '대구', 인천광역시: '인천', 광주광역시: '광주', 대전광역시: '대전', 울산광역시: '울산',
+  세종특별자치시: '세종', 경기도: '경기', 강원도: '강원', 강원특별자치도: '강원', 충청북도: '충북', 충청남도: '충남', 전라북도: '전북',
+  전북특별자치도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남', 제주특별자치도: '제주', 제주도: '제주',
+};
+export const NO_REGION = '지역 미정';
+
+function normProvince(tok: string) {
+  if (PROVINCES.includes(tok)) return tok;
+  return PROVINCE_ALIAS[tok] ?? null;
+}
+
+/** 찜한 곳의 지역: { folder: '서울', sub: '마포구' } */
+export function wishRegion(w: WishItem): { folder: string; sub: string } {
+  const addr = w.place?.address_name || w.place?.road_address_name || w.address || '';
+  const toks = addr.split(/\s+/).filter(Boolean);
+  const prov = toks[0] ? normProvince(toks[0]) : null;
+  const sub = prov && toks[1] && /(시|군|구)$/.test(toks[1]) ? toks[1] : '';
+  if (w.folder) return { folder: w.folder, sub: w.folder === prov ? sub : '' };
+  if (prov) return { folder: prov, sub: prov === '세종' ? '' : sub };
+  return { folder: NO_REGION, sub: '' };
+}
 
 // 공유받은 글에서 링크와 장소 이름 추측
 export function parseShared(text: string): { link: string; name: string } {

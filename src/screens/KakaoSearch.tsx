@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useKeyboardScroll } from '../keyboard';
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Chip } from '../Chip';
 import { Area, AreaPicker } from '../AreaPicker';
@@ -16,6 +17,7 @@ export type SearchPreset = { q: string; nearMe: boolean; n: number; cat?: Catego
 
 export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) => void; preset?: SearchPreset | null }) {
   const [savedKey, setSavedKey, keyLoaded] = useStored<string>('kakaoKey', '');
+  const kb = useKeyboardScroll();
   const key = savedKey || ENV_KEY;
   const [keyEdit, setKeyEdit] = useState(false);
   const [area, setArea] = useState<Area | null>(preset?.area ? { label: preset.area, query: preset.area } : null);
@@ -126,11 +128,14 @@ export function KakaoSearch({ onRecord, preset }: { onRecord: (p: KakaoPlace) =>
 
   return (
     <FlatList
+      ref={kb.ref}
+      onScroll={kb.onScroll}
+      scrollEventThrottle={16}
+      keyboardShouldPersistTaps="handled"
       style={s.screen}
       contentContainerStyle={s.pad}
       data={data}
       keyExtractor={(p) => p.id}
-      keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View>
           <View style={[s.row, { justifyContent: 'space-between' }]}>
